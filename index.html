@@ -106,6 +106,13 @@ td{padding:3px 5px;border-bottom:0.5px solid #eee;color:#1a1a1a}
 @media print{
   body *{visibility:hidden}
   #inf-sheet, #inf-sheet *{visibility:visible}
+  /* v218: el informe se imprime desde una copia en #pdf-print-area (la regla
+     de más abajo oculta todo lo demás del body, y la hoja original quedaba
+     adentro: salía la página en blanco). Va al ancho de diseño, achicada a A4. */
+  #pdf-print-area, #pdf-print-area *{visibility:visible}
+  html.inf-imprimiendo, html.inf-imprimiendo body{background:#fff!important}
+  #pdf-print-area .inf-print{width:820px!important;max-width:none!important;zoom:.89;box-shadow:none!important;border-radius:0!important;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
   #inf-sheet{position:absolute!important;left:0;top:0;width:100%!important;box-shadow:none!important}
   @page{margin:8mm}
 }
@@ -221,6 +228,8 @@ td{padding:3px 5px;border-bottom:0.5px solid #eee;color:#1a1a1a}
   Memoria.prototype.setItem = function(k, v){
     k = String(k); if(!(k in this.__d)) this.__k.push(k); this.__d[k] = String(v);
     if(k === 'gps_cat_activa' && this === window.__demoLS){ est.div = String(v); guardarEst(); }
+    // Las opciones del informe individual también sobreviven al cambio de división
+    if(k.indexOf('inf_cfg_v1') === 0 && this === window.__demoLS && String(v).length < 4000){ est.inf = est.inf || {}; est.inf[k] = String(v); guardarEst(); }
   };
   Memoria.prototype.removeItem = function(k){ k = String(k); if(k in this.__d){ delete this.__d[k]; this.__k.splice(this.__k.indexOf(k), 1); } };
   Memoria.prototype.clear = function(){ this.__d = Object.create(null); this.__k = []; };
@@ -279,6 +288,7 @@ td{padding:3px 5px;border-bottom:0.5px solid #eee;color:#1a1a1a}
   ls.setItem('gps_cat_activa', window.DEMO_DIV);
   ls.setItem('_escala_mudanza_v204', 'demo');
   if(tema) ls.setItem('tema_v1', tema);
+  try{ if(est.inf && typeof est.inf === 'object') Object.keys(est.inf).forEach(function(k){ if(k.indexOf('inf_cfg_v1') === 0 && typeof est.inf[k] === 'string') ls.setItem(k, est.inf[k]); }); }catch(e){}
   // El fixture y las planillas que vienen escritos en el archivo son del
   // plantel real: en la demo se arranca vacío (la demo trae los suyos).
   window.DEMO_DIVS.forEach(function(d){ ls.setItem('FIX_DATA::' + d, JSON.stringify({fixture: [], planillas: {}})); });
@@ -40439,7 +40449,24 @@ function infPhotoUpload(input){
 }
 window.infPhotoUpload=infPhotoUpload;
 
-function infPrint(){ window.print(); }
+function infPrint(){
+  var sh=document.getElementById('inf-sheet'), area=document.getElementById('pdf-print-area');
+  if(!sh||!area){ window.print(); return; }
+  // Siempre en colores claros, aunque la pantalla esté en modo oscuro
+  var osc=document.documentElement.getAttribute('data-tema')==='oscuro';
+  if(osc){ try{ temaAplicar('claro'); }catch(e){} }
+  var c=sh.cloneNode(true); c.removeAttribute('id'); c.className='inf-print';
+  area.innerHTML=''; area.appendChild(c);
+  document.body.classList.add('inf-imprimiendo'); document.documentElement.classList.add('inf-imprimiendo');
+  var listo=false, fin=function(){
+    if(listo)return; listo=true;
+    window.removeEventListener('afterprint',fin);
+    document.body.classList.remove('inf-imprimiendo'); document.documentElement.classList.remove('inf-imprimiendo'); area.innerHTML='';
+    if(osc){ try{ temaAplicar('oscuro'); }catch(e){} }
+  };
+  window.addEventListener('afterprint',fin);
+  window.print();
+}
 window.infPrint=infPrint;
 
 // ── Agregadores por jugador ──
@@ -40583,8 +40610,372 @@ function infRow(l,v,extra){
     '<span style="color:#555">'+l+'</span><span style="font-weight:700;color:#1a1a1a">'+v+(extra?' <span style="font-weight:400;font-size:9px;color:var(--tex-3,#646D82)">'+extra+'</span>':'')+'</span></div>';
 }
 
+// ════════════════════════════════════════════════════════════════════
+// v218: INFORME PERSONALIZABLE
+// Qué partes entran, si van mejores marcas o promedios del jugador, y si
+// se lo compara con su puesto o con el equipo. Hay dos modelos que se
+// recuerdan por separado (para el jugador / para dirigentes). Con el
+// modelo de fábrica «Para el jugador» la hoja queda igual que antes.
+// ════════════════════════════════════════════════════════════════════
+function infSecsDef(){ return [
+  ['kpis',   'Números de arriba'],
+  ['comp',   '⚽ Partidos (planillas)'],
+  ['gpsP',   '🛰 GPS en partidos'],
+  ['gpsE',   '🏃 GPS en entrenamientos'],
+  ['tests',  '🧪 Tests físicos'],
+  ['fuerza', '🏋️ Fuerza'],
+  ['nut',    '🥗 Composición corporal'],
+  ['mov',    '🦵 Movilidad'],
+  ['asis',   '📋 Asistencia'],
+  ['well',   '💬 Wellness y PSE (30 días)'],
+  ['nota',   '📝 Comentario']
+]; }
+function infModelosDef(){ return {
+  jugador: {txt: 'Para el jugador', sec: {kpis:1, comp:1, gpsP:1, gpsE:0, tests:1, fuerza:1, nut:1, mov:1, asis:1, well:0, nota:1}, vals: 'mejores', cmp: 'no'},
+  dir:     {txt: 'Para dirigentes', sec: {kpis:1, comp:1, gpsP:1, gpsE:1, tests:1, fuerza:1, nut:1, mov:0, asis:1, well:0, nota:1}, vals: 'ambos',   cmp: 'ambos'}
+}; }
+function infCfgKey(){ return 'inf_cfg_v1'; }
+// (sin valor inicial: este bloque puede no ejecutarse si antes falla algo del script)
+var _infCfg, _infCfgAbierto;
+
+function infCfgFabrica(m){ var b = infModelosDef()[m]; return {sec: JSON.parse(JSON.stringify(b.sec)), vals: b.vals, cmp: b.cmp}; }
+function infCfg(){
+  if(_infCfg) return _infCfg;
+  var g = null;
+  try{ g = JSON.parse(localStorage.getItem(infCfgKey()) || 'null'); }catch(e){ g = null; }
+  _infCfg = {modelo: 'jugador', m: {}};
+  Object.keys(infModelosDef()).forEach(function(k){
+    var f = infCfgFabrica(k), s = g && g.m && g.m[k];
+    if(s){
+      infSecsDef().forEach(function(x){ if(s.sec && s.sec[x[0]] != null) f.sec[x[0]] = s.sec[x[0]] ? 1 : 0; });
+      if(/^(mejores|prom|ambos)$/.test(s.vals)) f.vals = s.vals;
+      if(/^(no|puesto|equipo|ambos)$/.test(s.cmp)) f.cmp = s.cmp;
+    }
+    _infCfg.m[k] = f;
+  });
+  if(g && infModelosDef()[g.modelo]) _infCfg.modelo = g.modelo;
+  return _infCfg;
+}
+function infCfgActual(){ var c = infCfg(); return c.m[c.modelo]; }
+function infCfgGuardar(){ try{ localStorage.setItem(infCfgKey(), JSON.stringify(_infCfg)); }catch(e){} }
+
+function infEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function infPuedeEditar(){
+  if(typeof MI_ROL === 'undefined' || !MI_ROL || typeof accesoPuede !== 'function') return true;
+  try{ return !!accesoPuede('perfiles', 'cargar'); }catch(e){ return true; }
+}
+
+// ── Panel de opciones (no se imprime: queda fuera de #inf-sheet) ──
+function infCfgRender(){
+  var box = document.getElementById('inf-cfg');
+  if(!box){
+    var wrap = document.getElementById('inf-sheet-wrap'); if(!wrap) return;
+    box = document.createElement('div'); box.id = 'inf-cfg';
+    wrap.parentNode.insertBefore(box, wrap);
+  }
+  var c = infCfg(), a = c.m[c.modelo];
+  var chip = function(on, txt, js, tit){
+    return '<button type="button" onclick="' + js + '"' + (tit ? ' title="' + infEsc(tit) + '"' : '') + ' style="padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid '
+      + (on ? 'var(--club-c2,#3B4D88)' : 'var(--bor-1,#d8dde8)') + ';background:' + (on ? 'var(--club-c2,#3B4D88)' : 'var(--sur-1,#fff)') + ';color:' + (on ? '#fff' : 'var(--tex-2,#4a5568)') + '">' + txt + '</button>';
+  };
+  var lbl = function(t){ return '<span style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--tex-3,#7a849a);min-width:96px">' + t + '</span>'; };
+  var fila = function(t, inner){ return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px">' + lbl(t) + inner + '</div>'; };
+  var h = '<div style="background:var(--sur-1,#fff);border:1px solid var(--bor-1,#e1e5ee);border-radius:12px;padding:10px 14px;margin-bottom:12px">'
+    + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + lbl('Modelo')
+    + Object.keys(infModelosDef()).map(function(k){ return chip(c.modelo === k, infModelosDef()[k].txt, "infCfgModelo('" + k + "')"); }).join('')
+    + '<button type="button" onclick="infCfgToggle()" style="margin-left:auto;background:none;border:none;font-size:11.5px;font-weight:800;color:var(--club-c2,#3B4D88);cursor:pointer;padding:6px 4px">⚙ '
+    + (_infCfgAbierto ? 'Ocultar opciones ▴' : 'Elegir qué va en el informe ▾') + '</button></div>';
+  // El comentario se ve siempre que la sección esté elegida: es lo que más se usa
+  if(a.sec.nota){
+    var key = (document.getElementById('inf-player-sel') || {}).value, p = (typeof PLAYER_PROFILES !== 'undefined' && PLAYER_PROFILES[key]) || {};
+    var ed = infPuedeEditar();
+    h += '<div style="margin-top:9px;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap">' + lbl('Comentario')
+      + '<textarea id="inf-nota" rows="2" ' + (ed ? '' : 'disabled ') + 'oninput="infNotaCambio(this)" placeholder="Comentario para ' + infEsc(p.name || 'el jugador') + ' en el informe «' + infModelosDef()[c.modelo].txt + '» (cada modelo tiene el suyo; se guarda en su perfil)" '
+      + 'style="flex:1;min-width:240px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;resize:vertical;background:var(--sur-1,#fff);color:var(--tex-1,#15202e)">'
+      + infEsc(p[infNotaCampo()] || '') + '</textarea></div>';
+  }
+  if(_infCfgAbierto){
+    h += fila('Qué incluir', infSecsDef().map(function(s){ return chip(!!a.sec[s[0]], (a.sec[s[0]] ? '✓ ' : '') + s[1], "infCfgSec('" + s[0] + "')"); }).join(''));
+    h += fila('Del jugador', [['mejores', 'Mejores marcas'], ['prom', 'Promedios'], ['ambos', 'Promedios y mejores']].map(function(v){
+      return chip(a.vals === v[0], v[1], "infCfgSet('vals','" + v[0] + "')", 'Para el GPS de partidos y de entrenamientos'); }).join(''));
+    h += fila('Comparar con', [['no', 'Sin comparar'], ['puesto', 'Su puesto'], ['equipo', 'El equipo'], ['ambos', 'Puesto y equipo']].map(function(v){
+      return chip(a.cmp === v[0], v[1], "infCfgSet('cmp','" + v[0] + "')"); }).join('')
+      + '<span style="font-size:10.5px;color:var(--tex-3,#7a849a)">En GPS se compara lo elegido en «Del jugador»; en tests, fuerza y composición, la última medición.</span>');
+    h += '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:10.5px;color:var(--tex-3,#7a849a)">'
+      + '<span>Se recuerda en esta computadora, por separado para cada modelo.</span>'
+      + '<button type="button" onclick="infCfgFabricaVolver()" style="margin-left:auto;background:none;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;padding:5px 10px;font-size:10.5px;font-weight:700;color:var(--tex-2,#4a5568);cursor:pointer">↺ Restablecer este modelo</button></div>';
+  }
+  box.innerHTML = h + '</div>';
+}
+function infCfgModelo(k){ infCfg().modelo = k; infCfgGuardar(); infCfgRender(); infRender(); }
+function infCfgToggle(){ _infCfgAbierto = !_infCfgAbierto; infCfgRender(); }
+function infCfgSec(k){ var a = infCfgActual(); a.sec[k] = a.sec[k] ? 0 : 1; infCfgGuardar(); infCfgRender(); infRender(); }
+function infCfgSet(k, v){ infCfgActual()[k] = v; infCfgGuardar(); infCfgRender(); infRender(); }
+function infCfgFabricaVolver(){ var c = infCfg(); c.m[c.modelo] = infCfgFabrica(c.modelo); infCfgGuardar(); infCfgRender(); infRender(); }
+var _infNotaT;
+// Un comentario por modelo: lo que se le dice al jugador no tiene por qué ir a los dirigentes
+function infNotaCampo(){ return infCfg().modelo === 'dir' ? 'infNotaDir' : 'infNota'; }
+function infNotaCambio(el){
+  var key = (document.getElementById('inf-player-sel') || {}).value;
+  if(!key || !PLAYER_PROFILES[key] || !infPuedeEditar()) return;
+  var v = String(el.value || '').slice(0, 2000), campo = infNotaCampo();
+  if(v.trim()) PLAYER_PROFILES[key][campo] = v; else delete PLAYER_PROFILES[key][campo];
+  infRender();
+  clearTimeout(_infNotaT);
+  _infNotaT = setTimeout(function(){ try{ saveData(); }catch(e){} }, 900);
+}
+window.infCfgModelo = infCfgModelo; window.infCfgToggle = infCfgToggle; window.infCfgSec = infCfgSec;
+window.infCfgSet = infCfgSet; window.infCfgFabricaVolver = infCfgFabricaVolver; window.infNotaCambio = infNotaCambio;
+
+// ── Datos de todo el plantel, para promedios y comparaciones ──
+// Puesto: CA y DEL son DC (en el club no se usa CA).
+function infPuesto(p){ var x = String(p || '').toUpperCase().trim(); return (x === 'CA' || x === 'DEL') ? 'DC' : x; }
+function infGpsMetDef(){ return [
+  {k: 'mts',  l: 'Distancia',        u: 'm',    d: 0, p90: true},
+  {k: 'mm',   l: 'Intensidad',       u: 'm/min', d: 1},
+  {k: 'hsr',  l: '18-21 km/h',       u: 'm',    d: 0, p90: true},
+  {k: 'h2',   l: '21-25 km/h',       u: 'm',    d: 0, p90: true},
+  {k: 'h25',  l: '+25 km/h',         u: 'm',    d: 0, p90: true},
+  {k: 'acc',  l: 'Aceleraciones +3', u: '',     d: 0, p90: true},
+  {k: 'dcc',  l: 'Desaceleraciones +3', u: '',  d: 0, p90: true},
+  {k: 'vmax', l: 'Vel. máxima',      u: 'km/h', d: 1}
+]; }
+// Partidos: valores llevados a 90' con al menos 45' jugados (como en la vista
+// Club). Entrenamientos: promedio por sesión (las estimadas no cuentan).
+function infGpsTodos(){
+  var acc = {P: {}, E: {}};
+  (typeof MICROCICLO !== 'undefined' ? MICROCICLO : []).forEach(function(s){
+    if(!s || s._isEstimated) return;
+    var dl = String(s.day || '').toUpperCase(), tipo = (dl === 'MD' || /PARTIDO/.test(dl)) ? 'P' : 'E';
+    (s.players || []).forEach(function(p){
+      if(!p || !p.name) return;
+      var dur = Number(p.tot_dur) || 0;
+      // Partidos: el promedio (llevado a 90') usa los de 45' o más; la mejor
+      // marca sale de todos, así un suplente igual tiene las suyas.
+      var paraProm = !(tipo === 'P' && dur > 0 && dur < 45);
+      var f = (tipo === 'P' && dur >= 45) ? 90 / dur : 1;
+      var mm = p.mts_min || (dur > 0 ? (p.mts || 0) / dur : null);
+      var v = {mts: p.mts, mm: mm, hsr: p.hsr, h2: p.h2, h25: p.h25, acc: p.acc, dcc: p.dcc, vmax: p.vmax};
+      var n = infNorm(p.name), a = acc[tipo][n] || (acc[tipo][n] = {n: 0, n45: 0, s: {}, c: {}, b: {}});
+      a.n++; if(paraProm) a.n45++;
+      infGpsMetDef().forEach(function(m){
+        var x = Number(v[m.k]); if(v[m.k] == null || isNaN(x) || (m.k === 'vmax' && x <= 0)) return;
+        var xn = m.p90 ? x * f : x;
+        if(paraProm){ a.s[m.k] = (a.s[m.k] || 0) + xn; a.c[m.k] = (a.c[m.k] || 0) + 1; }
+        if(a.b[m.k] == null || x > a.b[m.k]) a.b[m.k] = x;
+      });
+    });
+  });
+  var out = {P: {}, E: {}};
+  ['P', 'E'].forEach(function(t){ Object.keys(acc[t]).forEach(function(n){
+    var a = acc[t][n], pr = {};
+    Object.keys(a.s).forEach(function(k){ pr[k] = a.s[k] / a.c[k]; });
+    out[t][n] = {n: a.n, n45: a.n45, prom: pr, mejor: a.b};
+  }); });
+  return out;
+}
+function infPlantel(){
+  return Object.keys(PLAYER_PROFILES || {}).map(function(k){
+    var p = PLAYER_PROFILES[k] || {}, nm = p.name || k;
+    return {key: k, name: nm, norm: infNorm(nm), pos: infPuesto(p.pos)};
+  });
+}
+// Promedio de un valor entre los jugadores de un grupo (cada jugador pesa uno)
+function infRef(pool, fn){
+  if(!pool) return null;
+  var s = 0, n = 0;
+  pool.forEach(function(j){ var v = fn(j); if(v != null && !isNaN(v)){ s += Number(v); n++; } });
+  return n ? {v: s / n, n: n} : null;
+}
+function infGrupos(pool, yo, sinArq){
+  var g = {};
+  var cmp = infCfgActual().cmp;
+  if(cmp === 'puesto' || cmp === 'ambos') g.puesto = yo.pos ? pool.filter(function(j){ return j.pos === yo.pos; }) : null;
+  if(cmp === 'equipo' || cmp === 'ambos'){
+    if(sinArq && yo.pos === 'ARQ') g.equipo = null;          // un arquero contra jugadores de campo no dice nada
+    else g.equipo = sinArq ? pool.filter(function(j){ return j.pos !== 'ARQ'; }) : pool;
+  }
+  return g;
+}
+
+// ── Tabla: métrica | jugador (prom / mejor) | puesto | equipo ──
+// filas: {l, u, d, prom, mejor, refs:{puesto, equipo}, better:'up'|'down'|null}
+function infFmt(v, d){ return (v == null || isNaN(v)) ? '—' : (d ? Number(v).toFixed(d) : Math.round(Number(v)).toLocaleString('es-AR')); }
+function infDelta(yo, ref, better, enPuntos, umbral){
+  if(yo == null || ref == null || isNaN(yo)) return '';
+  // Para valores que ya son % (minutos, asistencia, masa grasa) se muestra la
+  // diferencia en puntos: «▲180%» de titularidades no se entiende.
+  if(enPuntos){
+    var dp = yo - ref;
+    if(Math.abs(dp) < 1) return '<span style="color:#9aa3b5;font-weight:700"> ≈</span>';
+    var bp = better ? ((better === 'up') === (dp > 0)) : null, cp = bp == null ? '#7a849a' : (bp ? '#1D9E75' : '#C77A12');
+    return '<span style="color:' + cp + ';font-weight:800;font-size:8.5px"> ' + (dp > 0 ? '▲' : '▼') + Math.abs(dp).toFixed(Math.abs(dp) < 10 ? 1 : 0) + ' pts</span>';
+  }
+  if(!ref) return '';
+  var pc = (yo - ref) / Math.abs(ref) * 100;
+  if(Math.abs(pc) < (umbral || 3)) return '<span style="color:#9aa3b5;font-weight:700"> ≈</span>';
+  var bien = better ? ((better === 'up') === (pc > 0)) : null;
+  var col = bien == null ? '#7a849a' : (bien ? '#1D9E75' : '#C77A12');
+  return '<span style="color:' + col + ';font-weight:800;font-size:8.5px"> ' + (pc > 0 ? '▲' : '▼') + Math.abs(pc).toFixed(0) + '%</span>';
+}
+function infTabla(filas, cols, grupos){
+  // cols: {prom:bool, mejor:bool}; grupos: {puesto:{lbl,n}, equipo:{lbl,n}}
+  var refs = ['puesto', 'equipo'].filter(function(g){ return grupos[g] !== undefined; });
+  var simple = !refs.length && (cols.prom ? 1 : 0) + (cols.mejor ? 1 : 0) === 1;
+  if(simple){
+    return filas.map(function(f){ var v = cols.prom ? f.prom : f.mejor;
+      return infRow(f.l, infFmt(v, f.d) + (v != null && f.u ? ' ' + f.u : ''), cols.mejor ? 'mejor' : 'promedio'); }).join('');
+  }
+  var th = function(t, sub){ return '<th style="text-align:right;font-size:8px;font-weight:800;color:var(--tex-3,#646D82);text-transform:uppercase;letter-spacing:.03em;padding:2px 0 3px 6px;white-space:nowrap">' + t + (sub ? '<div style="font-weight:600;text-transform:none;letter-spacing:0;color:#aab">' + sub + '</div>' : '') + '</th>'; };
+  var h = '<table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr><th></th>'
+    + (cols.prom ? th('Prom.') : '') + (cols.mejor ? th('Mejor') : '')
+    + refs.map(function(g){ var G = grupos[g]; return th(g === 'puesto' ? 'Puesto' : 'Equipo', G ? G.lbl : 'no aplica'); }).join('') + '</tr></thead><tbody>';
+  filas.forEach(function(f){
+    var td = function(x, b){ return '<td style="text-align:right;padding:3px 0 3px 6px;white-space:nowrap;' + (b ? 'font-weight:800;color:#1a1a1a' : 'color:#555') + '">' + x + '</td>'; };
+    h += '<tr style="border-bottom:1px solid #f0f1f4"><td style="padding:3px 0;color:#555">' + f.l + (f.u ? ' <span style="color:#aab;font-size:8.5px">' + f.u + '</span>' : '') + '</td>'
+      + (cols.prom ? td(infFmt(f.prom, f.d), true) : '') + (cols.mejor ? td(infFmt(f.mejor, f.d), !cols.prom || f.prom == null) : '')
+      + refs.map(function(g){ var r = f.refs && f.refs[g];
+          if(r && r.n < 2) r = null;   // el grupo es sólo él: no hay con quién comparar
+          var yo = f.cmpv !== undefined ? f.cmpv : (f.prom != null ? f.prom : f.mejor);
+          return td(r ? infFmt(r.v, f.d) + infDelta(infRnd(yo, f.d), infRnd(r.v, f.d), f.better, f.u === '%', f.umbral) : '—'); }).join('') + '</tr>';
+  });
+  return h + '</tbody></table>';
+}
+// Rótulo de cada columna de referencia, con cuántos jugadores tiene el grupo
+function infGruposLbl(g, yo, sinArq){
+  var o = {};
+  Object.keys(g).forEach(function(k){
+    if(!g[k]){ o[k] = {lbl: k === 'puesto' ? 'sin puesto cargado' : 'no aplica', nulo: true}; return; }
+    o[k] = {lbl: (k === 'puesto' ? yo.pos : (sinArq && yo.pos !== 'ARQ' ? 'sin arqueros' : 'todos')) + ' · ' + g[k].length + ' jug.'};
+  });
+  return o;
+}
+function infRnd(v, d){ if(v == null || isNaN(v)) return v; var m = Math.pow(10, d || 0); return Math.round(v * m) / m; }
+
+// ── Secciones que se arman con las opciones ──
+function infSecGpsTabla(tipo, todos, yo, pool, cfg){
+  var me = todos[tipo][yo.norm]; if(!me) return null;
+  var cmpOn = cfg.cmp !== 'no', g = infGrupos(pool, yo, true), grupos = {};
+  grupos = infGruposLbl(g, yo, true);
+  var base = cfg.vals === 'mejores' ? 'mejor' : 'prom';
+  var cols = {prom: cfg.vals !== 'mejores', mejor: cfg.vals !== 'prom'};
+  var filas = infGpsMetDef().map(function(m){
+    var refs = {};
+    Object.keys(g).forEach(function(k){ refs[k] = g[k] ? infRef(g[k], function(j){ var x = todos[tipo][j.norm]; return x ? x[base][m.k] : null; }) : null; });
+    return {l: m.l, u: m.u, d: m.d, prom: me.prom[m.k], mejor: me.mejor[m.k], cmpv: me[base][m.k], refs: refs, better: null};
+  }).filter(function(f){ return (cols.prom && f.prom != null) || (cols.mejor && f.mejor != null); });
+  if(!filas.length) return tipo === 'P'
+    ? '<div style="font-size:10px;color:var(--tex-3,#646D82)">Tiene GPS de ' + me.n + ' partido(s), pero en ninguno jugó 45\' o más: sin promedios llevados a 90\'. Elegí «Mejores marcas» o «Promedios y mejores» para ver sus mejores registros.</div>'
+    : null;
+  var txt = tipo === 'P'
+    ? (cols.prom ? me.n45 + ' partido(s) de 45\' o más (promedio llevado a 90\')' : '') + (cols.prom && cols.mejor ? ' · ' : '') + (cols.mejor ? 'mejor: entre sus ' + me.n + ' partido(s) con GPS' : '')
+    : me.n + ' sesión(es) de entrenamiento' + (cols.prom ? ' · promedio por sesión' : '');
+  if(Object.keys(g).length) txt += ' · se compara ' + (base === 'mejor' ? 'mejor marca con mejor marca' : 'promedio con promedio');
+  return infTabla(filas, cols, grupos) + '<div style="font-size:8.5px;color:var(--tex-3,#646D82);margin-top:3px">' + txt + '</div>';
+}
+function infCompFilas(c){
+  if(!c || !c.tot) return null;
+  return {jug: c.jugados * 100 / c.tot, tit: c.tit * 100 / c.tot, min: c.mins * 100 / (c.tot * 90), rend: c.rend};
+}
+function infSecCompTabla(comp, yo, pool, cache){
+  var g = infGrupos(pool, yo, false), grupos = {}, me = infCompFilas(comp); if(!me) return null;
+  var de = function(j){ if(!cache.comp[j.key]) cache.comp[j.key] = infCompFilas(infMatchStats(j.norm, j.name)) || {}; return cache.comp[j.key]; };
+  grupos = infGruposLbl(g, yo, false);
+  var filas = [['jug', 'Partidos jugados', '%', 0, null], ['tit', 'Titularidades', '%', 0, null], ['min', 'Minutos disputados', '%', 0, null], ['rend', 'Rendimiento (1-10)', '', 1, 'up']].map(function(r){
+    var refs = {}; Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ return de(j)[r[0]]; }); });
+    return {l: r[1], u: r[2], d: r[3], prom: me[r[0]], refs: refs, better: r[4]};
+  }).filter(function(f){ return f.prom != null; });
+  return infTabla(filas, {prom: true}, grupos).replace('>Prom.<', '>Jugador<')
+    + '<div style="font-size:8.5px;color:var(--tex-3,#646D82);margin-top:3px">Sobre ' + comp.tot + ' partido(s) con planilla · ' + comp.jugados + ' jugados · ' + comp.mins + "' en cancha</div>";
+}
+function infSecTestsTabla(yo, pool){
+  if(typeof TST_DATA === 'undefined' || typeof tstById !== 'function') return null;
+  var ult = {};   // norm -> testId -> último valor
+  TST_DATA.forEach(function(r){
+    var v = tstVal(r); if(v == null) return;
+    var n = infNorm(r.name), m = ult[n] || (ult[n] = {});
+    if(!m[r.testId] || r.date >= m[r.testId].date) m[r.testId] = {v: v, date: r.date, r: r};
+  });
+  var mios = ult[yo.norm]; if(!mios) return null;
+  var g = infGrupos(pool, yo, false), grupos = {};
+  grupos = infGruposLbl(g, yo, false);
+  var filas = Object.keys(mios).map(function(tid){
+    var t = tstById(tid); if(!t) return null;
+    var refs = {}; Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ var x = ult[j.norm] && ult[j.norm][tid]; return x ? x.v : null; }); });
+    var dd = t.dec != null ? t.dec : (Math.abs(mios[tid].v) < 10 ? 2 : 1), rr = mios[tid].r, det = '';
+    if(t.lat === 'uni' && rr && (rr.valI != null || rr.valD != null)){
+      var as = tstAsym(rr);
+      det = '<div style="font-size:8px;color:#8a93a6">I ' + (rr.valI != null ? Number(rr.valI).toFixed(dd) : '—') + ' · D ' + (rr.valD != null ? Number(rr.valD).toFixed(dd) : '—')
+        + (as != null ? ' · Δ' + (as > 0 ? '+' : '') + as.toFixed(0) + '%' : '') + ' · prom. de ambas</div>';
+    }
+    return {l: infEsc(t.name) + det, u: t.unit, d: dd, prom: mios[tid].v, refs: refs, better: t.better === 'down' ? 'down' : 'up', umbral: 1.5};
+  }).filter(Boolean);
+  if(!filas.length) return null;
+  return infTabla(filas, {prom: true}, grupos).replace('>Prom.<', '>Último<');
+}
+function infSecFuerzaTabla(yo, pool){
+  if(typeof GYM_EVALS === 'undefined') return null;
+  var ult = function(key){ var o = {};
+    (GYM_EVALS[key] || []).forEach(function(ev){
+      if(ev.rm1 == null || isNaN(parseFloat(ev.rm1))) return;
+      var ex = (typeof evalResolveEx === 'function') ? evalResolveEx(ev.exercise) : ev.exercise;
+      if(!o[ex] || ev.date > o[ex].date) o[ex] = {v: parseFloat(ev.rm1), date: ev.date};
+    }); return o; };
+  var mios = ult(yo.key), exs = Object.keys(mios).sort(function(a, b){ return mios[b].v - mios[a].v; }).slice(0, 6);
+  if(!exs.length) return null;
+  var todos = {}; pool.forEach(function(j){ todos[j.key] = ult(j.key); });
+  var g = infGrupos(pool, yo, false), grupos = {};
+  grupos = infGruposLbl(g, yo, false);
+  var filas = exs.map(function(ex){
+    var refs = {}; Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ var x = todos[j.key][ex]; return x ? x.v : null; }); });
+    return {l: infEsc(ex), u: 'kg', d: 0, prom: mios[ex].v, refs: refs, better: 'up'};
+  });
+  return infTabla(filas, {prom: true}, grupos).replace('>Prom.<', '>1RM<');
+}
+function infSecNutTabla(yo, pool){
+  var ult = function(key){ var a = (typeof NUTRITION_DATA !== 'undefined' ? (NUTRITION_DATA[key] || []) : []).slice().sort(function(x, y){ return x.date < y.date ? -1 : 1; }); return a.length ? a[a.length - 1] : null; };
+  var me = ult(yo.key); if(!me) return null;
+  var todos = {}; pool.forEach(function(j){ todos[j.key] = ult(j.key); });
+  var g = infGrupos(pool, yo, false), grupos = {};
+  grupos = infGruposLbl(g, yo, false);
+  var filas = [['peso', 'Peso', 'kg', 1, null], ['adiposa', 'Masa adiposa', '%', 1, 'down'], ['muscular', 'Masa muscular', '%', 1, 'up'], ['imo', 'Índice M/O', '', 2, 'up'], ['suma6', 'Suma 6 pliegues', 'mm', 1, 'down']].map(function(r){
+    if(me[r[0]] == null) return null;
+    var refs = {}; Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ var x = todos[j.key]; return x ? x[r[0]] : null; }); });
+    return {l: r[1], u: r[2], d: r[3], prom: me[r[0]], refs: refs, better: r[4]};
+  }).filter(Boolean);
+  if(!filas.length) return null;
+  return infTabla(filas, {prom: true}, grupos).replace('>Prom.<', '>Última<') + '<div style="font-size:8.5px;color:var(--tex-3,#646D82);margin-top:3px">Medición: ' + String(me.date).slice(0, 10) + '</div>';
+}
+function infSecAsisRef(yo, pool){
+  var d = null; try{ d = (typeof asisCalcular === 'function') ? asisCalcular() : null; }catch(e){ d = null; }
+  if(!d) return '';
+  var por = {}; (d.filas || []).forEach(function(f){ if(f.registradas) por[f.nameL] = f.pct; });
+  if(por[yo.norm] == null) return '';
+  var g = infGrupos(pool, yo, false), grupos = {}, refs = {};
+  grupos = infGruposLbl(g, yo, false); Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ return por[j.norm]; }); });
+  return '<div style="margin-top:6px">' + infTabla([{l: 'Asistencia', u: '%', d: 0, prom: por[yo.norm], refs: refs, better: 'up'}], {prom: true}, grupos).replace('>Prom.<', '>Jugador<') + '</div>';
+}
+function infSecWell(yo, pool, cfg){
+  var me = infWellStats(yo.norm); if(!me || !me.n) return null;
+  var cmpOn = cfg.cmp !== 'no';
+  if(!cmpOn) return infRow('Readiness promedio', me.readiness != null ? me.readiness.toFixed(1) : '—', '') + infRow('PSE promedio', me.pse != null ? me.pse.toFixed(1) : '—', '')
+    + '<div style="font-size:8.5px;color:var(--tex-3,#646D82);margin-top:3px">Últimos 30 días · ' + me.n + ' respuesta(s)</div>';
+  var todos = {}; pool.forEach(function(j){ todos[j.norm] = infWellStats(j.norm); });
+  var g = infGrupos(pool, yo, false), grupos = {};
+  grupos = infGruposLbl(g, yo, false);
+  var filas = [['readiness', 'Readiness', 'up'], ['pse', 'PSE', null]].map(function(r){
+    var refs = {}; Object.keys(g).forEach(function(k){ refs[k] = infRef(g[k], function(j){ var x = todos[j.norm]; return x ? x[r[0]] : null; }); });
+    return {l: r[1], u: '', d: 1, prom: me[r[0]], refs: refs, better: r[2]};
+  }).filter(function(f){ return f.prom != null; });
+  return infTabla(filas, {prom: true}, grupos) + '<div style="font-size:8.5px;color:var(--tex-3,#646D82);margin-top:3px">Últimos 30 días · ' + me.n + ' respuesta(s)</div>';
+}
+
+var _infCfgKey;
 function infRender(){
   var out=document.getElementById('inf-sheet'); if(!out)return;
+  // v218: al cambiar de jugador se refresca el panel (su comentario)
+  var _k0=(document.getElementById('inf-player-sel')||{}).value;
+  if(_k0!==_infCfgKey){ _infCfgKey=_k0; try{ infCfgRender(); }catch(e){ console.warn('Informe opciones:',e); } }
   var key=(document.getElementById('inf-player-sel')||{}).value;
   var prof=PLAYER_PROFILES[key]; if(!prof){ out.innerHTML=''; return; }
   var name=prof.name||key, norm=infNorm(name);
@@ -40676,6 +41067,71 @@ function infRender(){
   var today=new Date();
   var fecha=String(today.getDate()).padStart(2,'0')+'/'+String(today.getMonth()+1).padStart(2,'0')+'/'+today.getFullYear();
 
+  // v218: lo que entra en la hoja sale de las opciones del modelo elegido
+  var CFG=infCfgActual(), S=CFG.sec, cmpOn=CFG.cmp!=='no';
+  var pool=infPlantel(), yo=pool.find(function(j){ return j.key===key; })||{key:key,name:name,norm:norm,pos:infPuesto(prof.pos)};
+  var cache={comp:{}};
+  var gpsTodos=(S.gpsE||(S.gpsP&&(cmpOn||CFG.vals!=='mejores')))?infGpsTodos():null;
+  var vacio=function(t){ return '<div style="font-size:10px;color:var(--tex-3,#646D82)">'+t+'</div>'; };
+  var secs=[];
+  if(S.comp) secs.push('I'+infSec('⚽ Competencia — registros de partido',
+    (comp.tot?(cmpOn?infSecCompTabla(comp,yo,pool,cache):(
+      infRow('Partidos jugados',comp.jugados+' / '+comp.tot,Math.round(comp.jugados*100/comp.tot)+'%')+
+      infRow('Titularidades',comp.tit+' / '+comp.tot,Math.round(comp.tit*100/comp.tot)+'%')+
+      infRow('Ingresos desde el banco',comp.ing,'')+
+      infRow('Al banco sin ingresar',comp.banco,'')+
+      infRow('Minutos disputados',comp.mins+"'",'de '+(comp.tot*90)+"' posibles ("+Math.round(comp.mins*100/(comp.tot*90))+'%)')+
+      (comp.rend!=null?infRow('Rendimiento promedio',comp.rend.toFixed(1),'escala 1-10'):'')+
+      ((comp.ama||comp.roj)?infRow('Tarjetas','🟨 '+comp.ama+(comp.roj?' · 🟥 '+comp.roj:''),''):'')
+    )):vacio('Sin planillas de partido cargadas en el Fixture.'))));
+  if(S.gpsP){
+    if(!cmpOn&&CFG.vals==='mejores'){
+      secs.push('I'+infSec('🛰 Mejores rendimientos GPS — en partidos',
+        (gps.tot.ses?(
+          infRow('Máx intensidad (día)',gps.best.mts_min?gps.best.mts_min.toFixed(1)+' m/min':'—','')+
+          infRow('Vmax en sesión',gps.best.vmax?gps.best.vmax.toFixed(1)+' km/h':'—','')+
+          infRow('Máx distancia (día)',gps.best.mtsDay?Math.round(gps.best.mtsDay)+' m':'—','')+
+          infRow('Máx alta intensidad 18-21 (día)',gps.best.hsrDay?Math.round(gps.best.hsrDay)+' m':'—','')
+        ):vacio('Sin GPS de partidos registrado.'))));
+    } else {
+      secs.push('I'+infSec('🛰 GPS en partidos', infSecGpsTabla('P',gpsTodos,yo,pool,CFG)||vacio(gps.tot.ses?'Tiene GPS de '+gps.tot.ses+' partido(s), pero en ninguno jugó 45\' o más (hace falta para llevarlo a 90\').':'Sin GPS de partidos registrado.')));
+    }
+  }
+  if(S.gpsE) secs.push('I'+infSec('🏃 GPS en entrenamientos', infSecGpsTabla('E',gpsTodos,yo,pool,CFG)||vacio('Sin GPS de entrenamientos registrado.')));
+  if(S.tests) secs.push('I'+infSec('🧪 Tests físicos', (cmpOn?infSecTestsTabla(yo,pool):testRows)||vacio('Sin tests registrados.')));
+  if(S.fuerza) secs.push('D'+infSec('🏋️ Fuerza — mejores cargas', (cmpOn?infSecFuerzaTabla(yo,pool):gymRows)||vacio('Sin evaluaciones de gimnasio.')));
+  if(S.nut) secs.push('D'+infSec('🥗 Composición corporal', (cmpOn?infSecNutTabla(yo,pool):nutRows)||vacio('Sin mediciones nutricionales.')));
+  if(S.mov) secs.push('D'+infSec('🦵 Movilidad', mobRows||vacio('Sin mediciones de movilidad.')));
+  if(S.asis) secs.push('D'+infSec('📋 Asistencia', infAsistHtml(norm)+(cmpOn?infSecAsisRef(yo,pool):'')));
+  if(S.well) secs.push('D'+infSec('💬 Wellness y PSE', infSecWell(yo,pool,CFG)||vacio('Sin respuestas en los últimos 30 días.')));
+  var notaTxt=S.nota&&prof[infNotaCampo()]?String(prof[infNotaCampo()]).trim():'';
+  // Las secciones se reparten en dos columnas, sin cortarse
+  // (izquierda: partidos, GPS y tests; derecha: el resto, como siempre; si
+  // una columna queda vacía, se reparten a la mitad)
+  var colI=secs.filter(function(x){ return x[0]==='I'; }).map(function(x){ return x.slice(1); });
+  var colD=secs.filter(function(x){ return x[0]==='D'; }).map(function(x){ return x.slice(1); });
+  var deSiempre=!cmpOn&&CFG.vals==='mejores'&&!S.gpsE&&!S.well;
+  if(!deSiempre||!colI.length||!colD.length){
+    // se reparten por tamaño, en orden: cada sección va a la columna más corta
+    var alto=function(h){ return 3+(h.match(/<tr/g)||[]).length+(h.match(/border-bottom:1px solid #f2f2f2/g)||[]).length; };
+    var hI=0, hD=0; colI=[]; colD=[];
+    secs.forEach(function(x){ var h=x.slice(1), a=alto(h); if(hI<=hD){ colI.push(h); hI+=a; } else { colD.push(h); hD+=a; } });
+  }
+  var cuerpo=secs.length
+    ?'<div style="display:grid;grid-template-columns:'+(deSiempre?'1fr 1fr':'repeat(auto-fit,minmax(300px,1fr))')+';gap:0 22px;padding:16px 22px 8px"><div>'+colI.join('')+'</div><div>'+colD.join('')+'</div></div>'
+    :(notaTxt?'':'<div style="padding:26px 22px;text-align:center;font-size:11px;color:var(--tex-3,#646D82)">No elegiste ninguna sección. Usá «Elegir qué va en el informe».</div>');
+  var nota=notaTxt?'<div style="padding:4px 22px 12px">'+infSec('📝 Comentario','<div style="font-size:11px;line-height:1.55;color:#2a2f3a;white-space:pre-wrap">'+infEsc(notaTxt)+'</div>')+'</div>':'';
+  var leyenda=(cmpOn&&secs.length)?'<div style="padding:0 22px 10px;font-size:8.5px;line-height:1.45;color:var(--tex-3,#646D82)">Puesto y equipo: promedio de los jugadores de la división con datos (cada uno pesa igual). '
+    +'En GPS el equipo no incluye arqueros. ▲▼ el jugador por encima o por debajo de ese promedio: <b style="color:#1D9E75">verde</b> mejor, <b style="color:#C77A12">naranja</b> a mejorar; ≈ parejo (menos de 3%; 1,5% en tests; 1 punto en los valores que ya son porcentaje, donde la diferencia va en pts). Cada grupo necesita al menos dos jugadores con datos.</div>':'';
+  var kpis=S.kpis?('<div style="display:flex;gap:6px;padding:14px 22px;background:#f7f9fd;border-bottom:1px solid #e8ecf4;flex-wrap:wrap">'+
+      infKpi(prof.vmax?prof.vmax.toFixed(1):'—','Vmax km/h','perfil')+
+      infKpi(prof.accmax?prof.accmax.toFixed(1):'—','AccMáx m/s²','perfil')+
+      infKpi(prof.dccmax?prof.dccmax.toFixed(1):'—','DccMáx m/s²','perfil')+
+      (S.comp?(
+      infKpi(comp.tot?comp.jugados+'/'+comp.tot:'—','Partidos jugados','planillas')+
+      infKpi(comp.tot?comp.tit+'/'+comp.tot:'—','Titularidades','')+
+      infKpi(comp.mins?comp.mins+"'":'—','Minutos',comp.tot?('de '+(comp.tot*90)+"' posibles"):'')):'')+
+    '</div>'):'';
   out.style.cssText='width:820px;max-width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(20,30,60,0.15);font-family:inherit';
   out.innerHTML=
     // ── Cabecera institucional ──
@@ -40693,44 +41149,7 @@ function infRender(){
         (prof.photo?'<img src="'+prof.photo+'" style="width:100%;height:100%;object-fit:cover">':'<span style="font-size:34px;opacity:.6">👤</span>')+
       '</div>'+
     '</div>'+
-    // ── Franja de KPIs ──
-    '<div style="display:flex;gap:6px;padding:14px 22px;background:#f7f9fd;border-bottom:1px solid #e8ecf4;flex-wrap:wrap">'+
-      infKpi(prof.vmax?prof.vmax.toFixed(1):'—','Vmax km/h','perfil')+
-      infKpi(prof.accmax?prof.accmax.toFixed(1):'—','AccMáx m/s²','perfil')+
-      infKpi(prof.dccmax?prof.dccmax.toFixed(1):'—','DccMáx m/s²','perfil')+
-      infKpi(comp.tot?comp.jugados+'/'+comp.tot:'—','Partidos jugados','planillas')+
-      infKpi(comp.tot?comp.tit+'/'+comp.tot:'—','Titularidades','')+
-      infKpi(comp.mins?comp.mins+"'":'—','Minutos',comp.tot?('de '+(comp.tot*90)+"' posibles"):'')+
-    '</div>'+
-    // ── Cuerpo en 2 columnas ──
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 22px;padding:16px 22px 8px">'+
-      '<div>'+
-        infSec('⚽ Competencia — registros de partido',
-          (comp.tot?(
-            infRow('Partidos jugados',comp.jugados+' / '+comp.tot,Math.round(comp.jugados*100/comp.tot)+'%')+
-            infRow('Titularidades',comp.tit+' / '+comp.tot,Math.round(comp.tit*100/comp.tot)+'%')+
-            infRow('Ingresos desde el banco',comp.ing,'')+
-            infRow('Al banco sin ingresar',comp.banco,'')+
-            infRow('Minutos disputados',comp.mins+"'",'de '+(comp.tot*90)+"' posibles ("+Math.round(comp.mins*100/(comp.tot*90))+'%)')+
-            (comp.rend!=null?infRow('Rendimiento promedio',comp.rend.toFixed(1),'escala 1-10'):'')+
-            ((comp.ama||comp.roj)?infRow('Tarjetas','🟨 '+comp.ama+(comp.roj?' · 🟥 '+comp.roj:''),''):'')
-          ):'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin planillas de partido cargadas en el Fixture.</div>'))+
-        infSec('🛰 Mejores rendimientos GPS — en partidos',
-          (gps.tot.ses?(
-            infRow('Máx intensidad (día)',gps.best.mts_min?gps.best.mts_min.toFixed(1)+' m/min':'—','')+
-            infRow('Vmax en sesión',gps.best.vmax?gps.best.vmax.toFixed(1)+' km/h':'—','')+
-            infRow('Máx distancia (día)',gps.best.mtsDay?Math.round(gps.best.mtsDay)+' m':'—','')+
-            infRow('Máx alta intensidad 18-21 (día)',gps.best.hsrDay?Math.round(gps.best.hsrDay)+' m':'—','')
-          ):'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin GPS de partidos registrado.</div>'))+
-        infSec('🧪 Tests físicos', testRows||'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin tests registrados.</div>')+
-      '</div>'+
-      '<div>'+
-        infSec('🏋️ Fuerza — mejores cargas', gymRows||'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin evaluaciones de gimnasio.</div>')+
-        infSec('🥗 Composición corporal', nutRows||'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin mediciones nutricionales.</div>')+
-        infSec('🦵 Movilidad', mobRows||'<div style="font-size:10px;color:var(--tex-3,#646D82)">Sin mediciones de movilidad.</div>')+
-        infSec('📋 Asistencia', infAsistHtml(norm))+
-      '</div>'+
-    '</div>'+
+    kpis+cuerpo+nota+leyenda+
     // ── Pie institucional ──
     '<div style="display:flex;align-items:center;gap:10px;padding:10px 22px;background:'+c1+';color:#fff">'+
       (escudo?'<img src="'+escudo+'" style="height:20px">':'')+
