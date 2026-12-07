@@ -1597,6 +1597,7 @@ body.rail-fijo .rail-item::after{opacity:0!important}
 
   <div class="rail-grupo">
     <div class="rail-tit">Datos</div>
+    <button class="rail-item" onclick="dxAbrir()"><span class="ri-ico">📥</span><span class="ri-txt">Descargar datos</span></button>
     <button class="rail-item ri-util" onclick="clubOpenSettings()"><span class="ri-ico">🎨</span><span class="ri-txt">Identidad del club</span></button>
     <button class="rail-item ri-util" onclick="exportData()"><span class="ri-ico">💾</span><span class="ri-txt">Exportar datos</span></button>
     <label class="rail-item ri-util" tabindex="0"><span class="ri-ico">📂</span><span class="ri-txt">Importar datos</span><input type="file" accept=".json" onchange="importData(event)" style="display:none"></label>
@@ -2218,6 +2219,7 @@ body.rail-fijo .rail-item::after{opacity:0!important}
     <button class="mobile-nav-item" onclick="setMainView('train')" data-view="train"><span class="mn-icon">🎬</span><span class="mn-label">Videoteca</span></button>
     <button class="mobile-nav-item" onclick="setMainView('capt')" data-view="capt" style="display:none"><span class="mn-icon">🔎</span><span class="mn-label">Captación</span></button>
     <button class="mobile-nav-item" onclick="setMainView('club')" data-view="club" style="display:none"><span class="mn-icon">🏛</span><span class="mn-label">Club</span></button>
+    <button class="mobile-nav-item" onclick="mobileCloseDrawer&&mobileCloseDrawer();dxAbrir()"><span class="mn-icon">📥</span><span class="mn-label">Descargar datos</span></button>
     <button class="mobile-nav-item" onclick="mobileCloseDrawer&&mobileCloseDrawer();clubOpenSettings()"><span class="mn-icon">🎨</span><span class="mn-label">Identidad del club</span></button>
     <button class="mobile-nav-item" onclick="mobileCloseDrawer&&mobileCloseDrawer();ckioEnter()"><span class="mn-icon">🔒</span><span class="mn-label">Check IN-OUT (vestuario)</span></button>
     <button class="mobile-nav-item" onclick="mobileCloseDrawer&&mobileCloseDrawer();exportData()"><span class="mn-icon">💾</span><span class="mn-label">Exportar datos</span></button>
@@ -9374,7 +9376,7 @@ window.mcRebuildLoadMetricSelector=mcRebuildLoadMetricSelector;
 </div>
 
 <!-- SUBTAB: Informes (ficha élite del jugador) -->
-<div id="prof-subview-medica" style="display:none"><div id="med-container"></div></div>
+<div id="prof-subview-medica" style="display:none"><div class="dx-barra" style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn bc dx-btn" onclick="dxAbrir('les')" style="font-size:10px;padding:5px 12px" title="Bajar estos datos en Excel o PDF">⬇ Descargar lesiones (Excel / PDF)</button></div><div id="med-container"></div></div>
 
 <div id="prof-subview-informes" style="display:none">
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
@@ -9466,6 +9468,7 @@ window.mcRebuildLoadMetricSelector=mcRebuildLoadMetricSelector;
         <div style="font-size:11px;color:#666;margin-top:3px">Mediciones antropométricas. Lo más importante: <strong style="color:var(--club-c3,#304483)">IM/O</strong> (Índice Músculo-Óseo) y <strong style="color:var(--club-c3,#304483)">Suma 6 pliegues</strong>.</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn bc dx-btn" onclick="dxAbrir('nut')" style="font-size:10px;padding:5px 12px" title="Bajar estos datos en Excel o PDF">⬇ Descargar</button>
         <label class="btn bb" style="font-size:10px;padding:5px 12px;cursor:pointer;margin:0">📂 Importar XLSX<input id="nut-xlsx-file" type="file" accept=".xlsx,.xls" onchange="nutXlsxLoad(event)" style="display:none"></label>
         <button id="nut-map-toggle-btn" class="btn bc" onclick="nutMapToggle()" style="font-size:10px;padding:5px 12px" title="Configurar qué fila del Excel corresponde a cada métrica">⚙ Mapeo de filas</button>
         <button class="btn bc" onclick="nutImpToggle()" style="font-size:10px;padding:5px 12px" title="Ver las últimas cargas de Excel y deshacer una">🕘 Últimas cargas</button>
@@ -9524,6 +9527,7 @@ window.mcRebuildLoadMetricSelector=mcRebuildLoadMetricSelector;
         <div style="font-size:11px;color:#666;margin-top:3px">Cadena posterior, rotación interna/externa de cadera y dorsiflexión de tobillo. Bilateral (izquierda y derecha).</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn bc dx-btn" onclick="dxAbrir('mov')" style="font-size:10px;padding:5px 12px" title="Bajar estos datos en Excel o PDF">⬇ Descargar</button>
         <label class="btn bb" style="font-size:10px;padding:5px 12px;cursor:pointer;margin:0">📂 Importar XLSX<input id="mob-xlsx-file" type="file" accept=".xlsx,.xls" onchange="mobXlsxLoad(event)" style="display:none"></label>
         <button id="mob-map-toggle-btn" class="btn bc" onclick="mobMapToggle()" style="font-size:10px;padding:5px 12px" title="Configurar qué columna del Excel corresponde a cada métrica × lado">⚙ Mapeo de columnas</button>
         <button class="btn bg" onclick="mobAddManualStart()" style="font-size:10px;padding:5px 12px">➕ Nueva evaluación manual</button>
@@ -22708,6 +22712,8 @@ function rolAplicarPantalla(){
     if(b.id === 'sb-user-badge' || b.id === 'rail-tema' || b.id === 'rail-fijar') return;
     b.style.display = accesoPuede('planificacion', 'cargar') ? '' : 'none';
   });
+  // v220: «Descargar datos» sólo para quien puede ver algún dato de jugadores
+  try{ var dxb = document.querySelector('#rail [onclick="dxAbrir()"]'); if(dxb && typeof dxDatasets === 'function') dxb.style.display = dxDatasets().some(dxPuedeVer) ? '' : 'none'; }catch(e){}
   // Un grupo de la barra que quedó sin ningún botón visible, se oculta entero
   document.querySelectorAll('#rail .rail-grupo').forEach(function(g){
     var items = g.querySelectorAll('.rail-item');
@@ -25910,6 +25916,7 @@ window.captImprimirDash=captImprimirDash;
      oculto y la subpestaña quedaba en blanco. -->
 
 <div id="pf-tab-tests" style="display:none">
+  <div class="dx-barra" style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn bc dx-btn" onclick="dxAbrir('tests')" style="font-size:10px;padding:5px 12px" title="Bajar estos datos en Excel o PDF">⬇ Descargar tests (Excel / PDF)</button></div>
   <div id="tst-container"></div>
 </div>
 
@@ -40695,14 +40702,14 @@ function infCfgRender(){
   var c = infCfg(), a = c.m[c.modelo];
   var chip = function(on, txt, js, tit){
     return '<button type="button" onclick="' + js + '"' + (tit ? ' title="' + infEsc(tit) + '"' : '') + ' style="padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid '
-      + (on ? 'var(--club-c2,#3B4D88)' : 'var(--bor-1,#d8dde8)') + ';background:' + (on ? 'var(--club-c2,#3B4D88)' : 'var(--sur-1,#fff)') + ';color:' + (on ? '#fff' : 'var(--tex-2,#4a5568)') + '">' + txt + '</button>';
+      + (on ? 'var(--club-c2,#3B4D88)' : 'var(--bor-1,#d8dde8)') + ';background:' + (on ? 'var(--club-c2,#3B4D88)' : 'var(--sup-1,#fff)') + ';color:' + (on ? '#fff' : 'var(--tex-2,#4a5568)') + '">' + txt + '</button>';
   };
   var lbl = function(t){ return '<span style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--tex-3,#7a849a);min-width:96px">' + t + '</span>'; };
   var fila = function(t, inner){ return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px">' + lbl(t) + inner + '</div>'; };
-  var h = '<div style="background:var(--sur-1,#fff);border:1px solid var(--bor-1,#e1e5ee);border-radius:12px;padding:10px 14px;margin-bottom:12px">'
+  var h = '<div style="background:var(--sup-1,#fff);border:1px solid var(--bor-1,#e1e5ee);border-radius:12px;padding:10px 14px;margin-bottom:12px">'
     + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + lbl('Modelo')
     + Object.keys(infModelosDef()).map(function(k){ return chip(c.modelo === k, infModelosDef()[k].txt, "infCfgModelo('" + k + "')"); }).join('')
-    + '<button type="button" onclick="infEditToggle()" style="margin-left:auto;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid #E8A13C;background:' + (_infEditando ? '#E8A13C' : 'var(--sur-1,#fff)') + ';color:' + (_infEditando ? '#fff' : '#b0701a') + '">✎ ' + (_infEditando ? 'Listo' : 'Corregir u ocultar datos') + '</button>'
+    + '<button type="button" onclick="infEditToggle()" style="margin-left:auto;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid #E8A13C;background:' + (_infEditando ? '#E8A13C' : 'var(--sup-1,#fff)') + ';color:' + (_infEditando ? '#fff' : '#b0701a') + '">✎ ' + (_infEditando ? 'Listo' : 'Corregir u ocultar datos') + '</button>'
     + '<button type="button" onclick="infCfgToggle()" style="background:none;border:none;font-size:11.5px;font-weight:800;color:var(--club-c2,#3B4D88);cursor:pointer;padding:6px 4px">⚙ '
     + (_infCfgAbierto ? 'Ocultar opciones ▴' : 'Elegir qué va en el informe ▾') + '</button></div>';
   var kSel = (document.getElementById('inf-player-sel') || {}).value, ajSel = kSel ? infAjustes(kSel) : {};
@@ -40724,14 +40731,14 @@ function infCfgRender(){
     var ed = infPuedeEditar();
     h += '<div style="margin-top:9px;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap">' + lbl('Comentario')
       + '<textarea id="inf-nota" rows="2" ' + (ed ? '' : 'disabled ') + 'oninput="infNotaCambio(this)" placeholder="Comentario para ' + infEsc(p.name || 'el jugador') + ' en el informe «' + infModelosDef()[c.modelo].txt + '» (cada modelo tiene el suyo; se guarda en su perfil)" '
-      + 'style="flex:1;min-width:240px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;resize:vertical;background:var(--sur-1,#fff);color:var(--tex-1,#15202e)">'
+      + 'style="flex:1;min-width:240px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;resize:vertical;background:var(--sup-1,#fff);color:var(--tex-1,#15202e)">'
       + infEsc(p[infNotaCampo()] || '') + '</textarea></div>';
   }
   if(_infCfgAbierto){
     h += fila('Qué incluir', infSecsDef().map(function(s){ return chip(!!a.sec[s[0]], (a.sec[s[0]] ? '✓ ' : '') + s[1], "infCfgSec('" + s[0] + "')"); }).join(''));
     h += fila('Del jugador', [['mejores', 'Mejores marcas'], ['prom', 'Promedios'], ['ambos', 'Promedios y mejores']].map(function(v){
       return chip(a.vals === v[0], v[1], "infCfgSet('vals','" + v[0] + "')", 'Para el GPS de partidos y de entrenamientos'); }).join(''));
-    h += fila('GPS partidos', '<span style="font-size:11px;color:var(--tex-2,#4a5568)">Partidos de al menos</span><input type="number" min="0" max="120" value="' + (a.minP != null ? a.minP : 60) + '" onchange="infCfgMinP(this)" style="width:58px;padding:5px 7px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;font:inherit;font-size:12px;background:var(--sur-1,#fff);color:var(--tex-1,#15202e)"><span style="font-size:11px;color:var(--tex-2,#4a5568)">minutos</span>'
+    h += fila('GPS partidos', '<span style="font-size:11px;color:var(--tex-2,#4a5568)">Partidos de al menos</span><input type="number" min="0" max="120" value="' + (a.minP != null ? a.minP : 60) + '" onchange="infCfgMinP(this)" style="width:58px;padding:5px 7px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;font:inherit;font-size:12px;background:var(--sup-1,#fff);color:var(--tex-1,#15202e)"><span style="font-size:11px;color:var(--tex-2,#4a5568)">minutos</span>'
       + '<span style="font-size:10.5px;color:var(--tex-3,#7a849a)">Usa los GPS de cada partido, igual que el Perfil de competencia (que también filtra 60\' de entrada).</span>');
     h += fila('Comparar con', [['no', 'Sin comparar'], ['puesto', 'Su puesto'], ['equipo', 'El equipo'], ['ambos', 'Puesto y equipo']].map(function(v){
       return chip(a.cmp === v[0], v[1], "infCfgSet('cmp','" + v[0] + "')"); }).join('')
@@ -41239,10 +41246,10 @@ function infEditar(id){
     var vj = apV.viejo[c[0]] ? '<div style="font-size:10.5px;color:#C77A12;margin-top:3px">⚠ Esta corrección es de cuando la plataforma decía ' + infFmt(a.b[c[0]], it.d) + '. El dato cambió y la corrección no se está usando: guardala de nuevo si sigue valiendo, o borrala.</div>' : '';
     return '<label style="display:block;margin-top:10px;font-size:11.5px;font-weight:700;color:var(--tex-2,#4a5568)">' + (claves.length > 1 ? c[1] : 'Valor para el informe') + (it.u ? ' <span style="font-weight:500;color:#9aa3b5">(' + infEsc(it.u) + ')</span>' : '')
       + '<input type="text" inputmode="decimal" data-k="' + c[0] + '" value="' + infEsc(cur) + '" ' + (puede ? '' : 'disabled ') + 'placeholder="' + (orig == null ? 'sin dato' : (it.d ? Number(orig).toFixed(it.d).replace('.', ',') : String(Math.round(orig)))) + ' (dato de la plataforma)" '
-      + 'style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;font:inherit;font-size:16px;background:var(--sur-1,#fff);color:var(--tex-1,#15202e)"></label>'
+      + 'style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;font:inherit;font-size:16px;background:var(--sup-1,#fff);color:var(--tex-1,#15202e)"></label>'
       + '<div style="font-size:10.5px;color:#9aa3b5;margin-top:2px">En la plataforma: ' + (orig == null ? 'sin dato' : infFmt(orig, it.d) + (it.u ? ' ' + infEsc(it.u) : '')) + '</div>' + vj;
   }).join('') + '<div id="inf-ed-err" style="display:none;font-size:11.5px;color:#D9534F;font-weight:700;margin-top:8px"></div>';
-  o.innerHTML = '<div style="background:var(--sur-1,#fff);color:var(--tex-1,#15202e);border-radius:14px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+  o.innerHTML = '<div style="background:var(--sup-1,#fff);color:var(--tex-1,#15202e);border-radius:14px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
     + '<div style="font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#9aa3b5">' + infEsc(prof.name || key) + '</div>'
     + '<div style="font-size:16px;font-weight:800;margin-top:2px">' + it.l + '</div>'
     + '<div style="font-size:11.5px;color:var(--tex-3,#7a849a);margin-top:4px">Si el dato se subió mal, poné el valor correcto: sólo cambia en el informe, no en la plataforma.</div>'
@@ -53734,6 +53741,7 @@ function mobileDrawerSync(){
       else if(/ckioEnter/.test(oc)) b.style.display = (carga && !(hoyR && hoyR.style.display === 'none')) ? '' : 'none';
     });
   }
+  try{ var dxm = d.querySelector('[onclick*="dxAbrir()"]'); if(dxm && typeof dxDatasets === 'function') dxm.style.display = dxDatasets().some(dxPuedeVer) ? '' : 'none'; }catch(e){}
   var viejo = document.getElementById('mob-acceso'); if(viejo) viejo.remove();
   var cats = (typeof MIS_CATEGORIAS !== 'undefined' && MIS_CATEGORIAS) || [];
   var adm = (typeof adminPuede === 'function' && adminPuede());
@@ -60288,6 +60296,440 @@ function maEncabezadoEquipo(){
   ['fixtureRender', 'setMainView'].forEach(envolver);
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maEncabezadoEquipo); else maEncabezadoEquipo();
 })();
+
+</script>
+<script id="dx-js">
+// ════════════════════════════════════════════════════════════════════
+// v220: DESCARGAR DATOS — Excel (.xlsx) y PDF
+// Lo que se cargó en la división activa: tests, movilidad, composición
+// corporal, lesiones, fuerza (1RM), wellness y PSE. Se elige qué datos,
+// de qué jugadores y de qué período. Sólo lee: no cambia nada.
+// El Excel usa la librería que ya carga el dashboard (SheetJS). El PDF
+// usa jsPDF, que se baja recién la primera vez que se pide un PDF; si no
+// se puede bajar, se abre la ventana de imprimir (Guardar como PDF).
+// ════════════════════════════════════════════════════════════════════
+function dxEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function dxNorm(s){ return (typeof infNorm === 'function') ? infNorm(s) : String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+function dxFechaISO(x){
+  if(x == null || x === '') return null;
+  var s = String(x);
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  try{ if(typeof cargaParseDate === 'function'){ var p = cargaParseDate(s); if(p && /^\d{4}-\d{2}-\d{2}/.test(p)) return p.slice(0, 10); } }catch(e){}
+  var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if(m){ var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return null;
+}
+function dxFechaAR(iso){ if(!iso) return ''; var p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso); }
+function dxHoyISO(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function dxN(v){ if(v == null || v === '') return null; var n = Number(v); return isNaN(n) ? null : n; }
+
+// Jugadores de la división: clave, nombre, puesto
+function dxJugadores(){
+  var P = (typeof PLAYER_PROFILES !== 'undefined') ? PLAYER_PROFILES : {};
+  return Object.keys(P).map(function(k){ var p = P[k] || {}; return {key: k, name: p.name || k, norm: dxNorm(p.name || k), pos: p.pos || ''}; })
+    .sort(function(a, b){ return a.name.localeCompare(b.name, 'es'); });
+}
+function dxPorNorm(){ var o = {}; dxJugadores().forEach(function(j){ o[j.norm] = j; }); return o; }
+
+// Qué se puede descargar (cada dato con el área que pide ver)
+function dxDatasets(){ return [
+  {id: 'tests', t: 'Tests físicos',          ico: '🧪', area: 'evaluaciones', f: dxTablaTests},
+  {id: 'mov',   t: 'Movilidad',              ico: '🦵', area: 'perfiles',     f: dxTablaMov},
+  {id: 'nut',   t: 'Composición corporal',   ico: '🥗', area: 'antropometria', f: dxTablaNut},
+  {id: 'les',   t: 'Lesiones',               ico: '🩹', area: 'lesiones',     f: dxTablaLes},
+  {id: 'fza',   t: 'Fuerza (1RM)',           ico: '🏋️', area: ['gimnasio', 'evaluaciones'], f: dxTablaFza},
+  {id: 'well',  t: 'Wellness',               ico: '💬', area: ['hoy', 'carga_gps'], f: dxTablaWell},
+  {id: 'pse',   t: 'PSE (esfuerzo percibido)', ico: '📈', area: ['hoy', 'carga_gps'], f: dxTablaPse}
+]; }
+function dxPuedeVer(ds){
+  try{ if(typeof accesoPuede !== 'function') return true; return [].concat(ds.area).some(function(a){ return accesoPuede(a, 'ver'); }); }catch(e){ return true; }
+}
+
+// Filtros: {keys: {key:1} o null (todos), desde, hasta}
+function dxEnRango(iso, F){ if(!iso) return !F.desde && !F.hasta; if(F.desde && iso < F.desde) return false; if(F.hasta && iso > F.hasta) return false; return true; }
+function dxIncluye(j, F){ return !F.keys || (j && F.keys[j.key]); }
+function dxOrdenar(rows){ return rows.sort(function(a, b){ var c = String(a.Jugador || '').localeCompare(String(b.Jugador || ''), 'es'); if(c) return c; return String(a._f || '') < String(b._f || '') ? -1 : (String(a._f || '') > String(b._f || '') ? 1 : 0); }); }
+// col = {h: encabezado, k: clave, tipo: 'fecha'|'num'|'txt', d: decimales, w: ancho Excel}
+function dxColsBase(){ return [{h: 'Fecha', k: 'Fecha', tipo: 'fecha', w: 11}, {h: 'Jugador', k: 'Jugador', tipo: 'txt', w: 24}, {h: 'Puesto', k: 'Puesto', tipo: 'txt', w: 8}]; }
+
+function dxTablaTests(F){
+  var por = dxPorNorm(), rows = [];
+  var grupo = function(g){ try{ if(typeof tstGroupLbl === 'function'){ var l = tstGroupLbl(g); if(l) return l; } }catch(e){} return g || ''; };
+  (typeof TST_DATA !== 'undefined' ? TST_DATA : []).forEach(function(r){
+    var j = por[dxNorm(r.name)]; if(F.keys && !dxIncluye(j, F)) return;
+    var f = dxFechaISO(r.date); if(!dxEnRango(f, F)) return;
+    var t = (typeof tstById === 'function' ? tstById(r.testId) : null) || {name: r.testId, unit: '', group: ''};
+    var I = dxN(r.valI), D = dxN(r.valD), v = (typeof tstVal === 'function') ? tstVal(r) : dxN(r.val);
+    var as = (typeof tstAsym === 'function') ? tstAsym(r) : null;
+    var dd = t.dec != null ? t.dec : (t.unit === 's' ? 2 : (t.unit === 'N' ? 0 : 1));
+    var intentos = Array.isArray(r.vals) ? r.vals.filter(function(x){ return x != null && !isNaN(Number(x)); }).map(function(x){ return Number(x).toLocaleString('es-AR', {maximumFractionDigits: 3}); }).join(' · ') : '';
+    rows.push({_f: f, _d: dd, Fecha: f, Jugador: j ? j.name : r.name, Puesto: j ? j.pos : '', Test: t.name, Grupo: grupo(t.group), Unidad: t.unit || '',
+      Valor: v, Izq: I, Der: D, Asim: as, Intentos: intentos});
+  });
+  return {cols: dxColsBase().concat([{h: 'Test', k: 'Test', tipo: 'txt', w: 20}, {h: 'Grupo', k: 'Grupo', tipo: 'txt', w: 14}, {h: 'Unidad', k: 'Unidad', tipo: 'txt', w: 7},
+    {h: 'Valor', k: 'Valor', tipo: 'num', d: 2, dFila: true, w: 9}, {h: 'Izq.', k: 'Izq', tipo: 'num', d: 2, dFila: true, w: 8}, {h: 'Der.', k: 'Der', tipo: 'num', d: 2, dFila: true, w: 8},
+    {h: 'Asimetría %', k: 'Asim', tipo: 'num', d: 1, w: 11}, {h: 'Intentos', k: 'Intentos', tipo: 'txt', w: 22}]), rows: dxOrdenar(rows),
+    nota: 'En los tests de una pierna, «Valor» es el promedio de izquierda y derecha. Asimetría positiva: la derecha da más.'};
+}
+function dxTablaMov(F){
+  var rows = [];
+  dxJugadores().forEach(function(j){
+    if(!dxIncluye(j, F)) return;
+    ((typeof MOBILITY_DATA !== 'undefined' ? MOBILITY_DATA[j.key] : null) || []).forEach(function(r){
+      var f = dxFechaISO(r.date); if(!dxEnRango(f, F)) return;
+      rows.push({_f: f, Fecha: f, Jugador: j.name, Puesto: j.pos, cpL: dxN(r.cpL), cpR: dxN(r.cpR), riL: dxN(r.riL), riR: dxN(r.riR), reL: dxN(r.reL), reR: dxN(r.reR), tobL: dxN(r.tobL), tobR: dxN(r.tobR)});
+    });
+  });
+  var c = function(h, k, d){ return {h: h, k: k, tipo: 'num', d: d == null ? 1 : d, w: 12}; };
+  return {cols: dxColsBase().concat([c('Cad. post. I', 'cpL'), c('Cad. post. D', 'cpR'), c('Rot. int. I (°)', 'riL'), c('Rot. int. D (°)', 'riR'),
+    c('Rot. ext. I (°)', 'reL'), c('Rot. ext. D (°)', 'reR'), c('Tobillo I (cm)', 'tobL'), c('Tobillo D (cm)', 'tobR')]), rows: dxOrdenar(rows), nota: 'I = izquierda · D = derecha.'};
+}
+function dxTablaNut(F){
+  var rows = [];
+  dxJugadores().forEach(function(j){
+    if(!dxIncluye(j, F)) return;
+    ((typeof NUTRITION_DATA !== 'undefined' ? NUTRITION_DATA[j.key] : null) || []).forEach(function(r){
+      var f = dxFechaISO(r.date); if(!dxEnRango(f, F)) return;
+      rows.push({_f: f, Fecha: f, Jugador: j.name, Puesto: j.pos, peso: dxN(r.peso), adiposa: dxN(r.adiposa), muscular: dxN(r.muscular), residual: dxN(r.residual), osea: dxN(r.osea), imo: dxN(r.imo), suma6: dxN(r.suma6)});
+    });
+  });
+  var c = function(h, k, d){ return {h: h, k: k, tipo: 'num', d: d, w: 13}; };
+  return {cols: dxColsBase().concat([c('Peso (kg)', 'peso', 1), c('M. adiposa (%)', 'adiposa', 1), c('M. muscular (%)', 'muscular', 1), c('M. residual (%)', 'residual', 1),
+    c('M. ósea (%)', 'osea', 1), c('Índice M/O', 'imo', 2), c('Suma 6 pl. (mm)', 'suma6', 1)]), rows: dxOrdenar(rows)};
+}
+function dxTablaLes(F){
+  var rows = [], hoy = dxHoyISO();
+  dxJugadores().forEach(function(j){
+    if(!dxIncluye(j, F)) return;
+    var P = PLAYER_PROFILES[j.key] || {};
+    (Array.isArray(P.injuries) ? P.injuries : []).forEach(function(l){
+      var ini = dxFechaISO(l.dateStart), fin = dxFechaISO(l.dateEnd);
+      if(!ini) return;
+      // Entra si la lesión toca el período (aunque haya empezado antes)
+      if(F.hasta && ini > F.hasta) return;
+      if(F.desde && (fin || hoy) < F.desde) return;
+      var dias = Math.round((Date.parse((fin || hoy) + 'T12:00:00') - Date.parse(ini + 'T12:00:00')) / 864e5);
+      rows.push({_f: ini, Jugador: j.name, Puesto: j.pos, Inicio: ini, Alta: fin, Dias: isNaN(dias) ? null : dias, Estado: fin ? 'Alta' : 'En curso',
+        Tipo: l.type || '', Zona: l.zone || '', Gravedad: l.severity || '', Notas: String(l.notes || '').trim()});
+    });
+  });
+  return {cols: [{h: 'Jugador', k: 'Jugador', tipo: 'txt', w: 24}, {h: 'Puesto', k: 'Puesto', tipo: 'txt', w: 8}, {h: 'Inicio', k: 'Inicio', tipo: 'fecha', w: 11},
+    {h: 'Alta', k: 'Alta', tipo: 'fecha', w: 11}, {h: 'Días', k: 'Dias', tipo: 'num', d: 0, w: 7}, {h: 'Estado', k: 'Estado', tipo: 'txt', w: 10},
+    {h: 'Tipo', k: 'Tipo', tipo: 'txt', w: 14}, {h: 'Zona', k: 'Zona', tipo: 'txt', w: 18}, {h: 'Gravedad', k: 'Gravedad', tipo: 'txt', w: 11}, {h: 'Notas', k: 'Notas', tipo: 'txt', w: 40, ancho: true}],
+    rows: dxOrdenar(rows), nota: 'Días: hasta el alta o, si sigue en curso, hasta hoy.'};
+}
+function dxTablaFza(F){
+  var rows = [];
+  dxJugadores().forEach(function(j){
+    if(!dxIncluye(j, F)) return;
+    ((typeof GYM_EVALS !== 'undefined' ? GYM_EVALS[j.key] : null) || []).forEach(function(r){
+      var f = dxFechaISO(r.date); if(!dxEnRango(f, F)) return;
+      var ex = (typeof evalResolveEx === 'function') ? evalResolveEx(r.exercise) : r.exercise;
+      rows.push({_f: f, Fecha: f, Jugador: j.name, Puesto: j.pos, Ejercicio: ex || '', Metodo: r.method || '', kg: dxN(r.kg), vmp: dxN(r.vmp), rm1: dxN(r.rm1), Notas: String(r.notes || '').trim()});
+    });
+  });
+  return {cols: dxColsBase().concat([{h: 'Ejercicio', k: 'Ejercicio', tipo: 'txt', w: 24}, {h: 'Método', k: 'Metodo', tipo: 'txt', w: 10}, {h: 'Carga (kg)', k: 'kg', tipo: 'num', d: 1, w: 10},
+    {h: 'VMP (m/s)', k: 'vmp', tipo: 'num', d: 2, w: 10}, {h: '1RM (kg)', k: 'rm1', tipo: 'num', d: 1, w: 10}, {h: 'Notas', k: 'Notas', tipo: 'txt', w: 30, ancho: true}]), rows: dxOrdenar(rows)};
+}
+var DX_ETIQ = {sueno: 'Sueño', energia: 'Energía', fisico: 'Físico', emocional: 'Emocional', estres: 'Estrés', dolor: 'Dolor', fatiga: 'Fatiga', animo: 'Ánimo',
+  cardio: 'Cardio', muscular: 'Muscular', tecnico: 'Técnico', tactico: 'Táctico', mental: 'Mental'};
+function dxEtiq(k){ return DX_ETIQ[k] || (String(k).charAt(0).toUpperCase() + String(k).slice(1).replace(/_/g, ' ')); }
+function dxTablaNombres(lista, F, armar){
+  var por = dxPorNorm(), rows = [], campos = {};
+  (lista || []).forEach(function(r){
+    var j = por[dxNorm(r.name)]; if(F.keys && !dxIncluye(j, F)) return;
+    var f = dxFechaISO(r.date); if(!dxEnRango(f, F)) return;
+    var o = {_f: f, Fecha: f, Jugador: j ? j.name : r.name, Puesto: j ? j.pos : '', Semana: r.week || '', Dia: r.day || ''};
+    var fl = (r.fields && typeof r.fields === 'object') ? r.fields : {};
+    Object.keys(fl).forEach(function(k){ if(k.charAt(0) === '_') return; var n = dxN(fl[k]); if(n == null) return; campos[k] = 1; o['f_' + k] = n; });
+    armar(o, r, fl);
+    rows.push(o);
+  });
+  return {rows: dxOrdenar(rows), campos: Object.keys(campos)};
+}
+function dxColsSemana(){ return [{h: 'Semana', k: 'Semana', tipo: 'txt', w: 9}, {h: 'Día', k: 'Dia', tipo: 'txt', w: 7}]; }
+function dxTablaWell(F){
+  var T = dxTablaNombres(typeof WELLNESS_DATA !== 'undefined' ? WELLNESS_DATA : [], F, function(o, r){
+    o.readiness = dxN(r.readiness); o.dolor = r.dolor || ''; o.dolorZona = r.dolorZona || ''; });
+  var orden = ['sueno', 'energia', 'fisico', 'emocional'];
+  var campos = orden.filter(function(k){ return T.campos.indexOf(k) >= 0; }).concat(T.campos.filter(function(k){ return orden.indexOf(k) < 0; }));
+  return {cols: dxColsBase().concat(dxColsSemana()).concat([{h: 'Readiness', k: 'readiness', tipo: 'num', d: 0, w: 10}])
+    .concat(campos.map(function(k){ return {h: dxEtiq(k), k: 'f_' + k, tipo: 'num', d: 0, w: 10}; }))
+    .concat([{h: 'Dolor', k: 'dolor', tipo: 'txt', w: 8}, {h: 'Zona del dolor', k: 'dolorZona', tipo: 'txt', w: 16}]), rows: T.rows};
+}
+function dxTablaPse(F){
+  var T = dxTablaNombres(typeof PSE_DATA !== 'undefined' ? PSE_DATA : [], F, function(o, r, fl){
+    o.pse = dxN(r.pse); o.min = dxN(r.min != null ? r.min : fl._min); o.srpe = (o.pse != null && o.min != null) ? o.pse * o.min : null; });
+  return {cols: dxColsBase().concat(dxColsSemana()).concat([{h: 'PSE', k: 'pse', tipo: 'num', d: 0, w: 7}, {h: 'Minutos', k: 'min', tipo: 'num', d: 0, w: 9}, {h: 'Carga (PSE × min)', k: 'srpe', tipo: 'num', d: 0, w: 15}])
+    .concat(T.campos.map(function(k){ return {h: dxEtiq(k), k: 'f_' + k, tipo: 'num', d: 0, w: 10}; })), rows: T.rows};
+}
+
+// ── Lo que se va a descargar, según lo elegido ──
+function dxArmar(ids, F){
+  return dxDatasets().filter(function(d){ return ids.indexOf(d.id) >= 0 && dxPuedeVer(d); }).map(function(d){
+    var T = d.f(F); T.id = d.id; T.t = d.t; return T; });
+}
+function dxClub(){ var C = (typeof CLUB_SETTINGS !== 'undefined' && CLUB_SETTINGS) || {}; return {name: C.name || 'Club', c1: C.c1 || '#1E2A52', c2: C.c2 || '#3B4D88', escudo: C.escudo || null}; }
+function dxDivision(){ return (typeof CAT_ACTIVA !== 'undefined' && CAT_ACTIVA) || ((typeof CLUB_SETTINGS !== 'undefined' && CLUB_SETTINGS && CLUB_SETTINGS.category) || ''); }
+function dxDescFiltros(F){
+  var jug = F.keys ? Object.keys(F.keys).map(function(k){ return (PLAYER_PROFILES[k] || {}).name || k; }).join(', ') : 'Todos los jugadores';
+  var per = (F.desde || F.hasta) ? ((F.desde ? 'desde ' + dxFechaAR(F.desde) : '') + (F.desde && F.hasta ? ' ' : '') + (F.hasta ? 'hasta ' + dxFechaAR(F.hasta) : '')) : 'Todo lo cargado';
+  return {jug: jug, per: per};
+}
+function dxNombreArchivo(T, F, ext){
+  var limpio = function(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); };
+  var club = limpio(dxClub().name.replace(/^club\s+(atl[eé]tico\s+)?/i, '')) || 'Club';
+  var div = limpio(String(dxDivision()).replace(/\s*divisi[oó]n/i, ''));
+  var que = T.length === 1 ? limpio(T[0].t.replace(/\s*\(.*\)/, '')) : 'Datos';
+  var quien = F.keys && Object.keys(F.keys).length === 1 ? '_' + limpio((PLAYER_PROFILES[Object.keys(F.keys)[0]] || {}).name) : '';
+  return [club, div, que].filter(Boolean).join('_') + quien + '_' + dxHoyISO() + '.' + ext;
+}
+function dxCelda(c, v, paraPdf, fila){
+  if(v == null || v === '') return '';
+  if(c.tipo === 'fecha') return dxFechaAR(v);
+  if(c.tipo === 'num'){
+    var n = Number(v); if(isNaN(n)) return ''; if(!paraPdf) return n;
+    var d = (c.dFila && fila && fila._d != null) ? fila._d : (c.d == null ? 2 : c.d);   // mismos decimales en toda la columna
+    return n.toLocaleString('es-AR', {minimumFractionDigits: d, maximumFractionDigits: d});
+  }
+  return String(v);
+}
+
+// ── Excel ──
+function dxCargarScript(url){
+  return new Promise(function(ok, mal){
+    var s = document.createElement('script'); s.src = url; s.async = true;
+    s.onload = function(){ ok(); }; s.onerror = function(){ s.remove(); mal(new Error('No se pudo bajar ' + url)); };
+    document.head.appendChild(s);
+  });
+}
+function dxConUrls(urls, listo){
+  var i = 0;
+  var prox = function(){ if(listo()) return Promise.resolve(); if(i >= urls.length) return Promise.reject(new Error('sin conexión')); return dxCargarScript(urls[i++]).then(function(){ return listo() ? null : prox(); }, prox); };
+  return prox();
+}
+function dxAsegurarXlsx(){
+  return dxConUrls(['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],
+    function(){ return typeof XLSX !== 'undefined' && XLSX.utils && XLSX.writeFile; });
+}
+function dxExcel(T, F){
+  return dxAsegurarXlsx().then(function(){
+    var wb = XLSX.utils.book_new(), fl = dxDescFiltros(F);
+    var info = [['Datos descargados del dashboard'], [], ['Club', dxClub().name], ['División', dxDivision()], ['Descargado', dxFechaAR(dxHoyISO())],
+      ['Jugadores', fl.jug], ['Período', fl.per], [], ['Hoja', 'Filas']];
+    T.forEach(function(t){ info.push([t.t, t.rows.length]); });
+    T.forEach(function(t){ if(t.nota) info.push([]), info.push([t.t + ': ' + t.nota]); });
+    var wsI = XLSX.utils.aoa_to_sheet(info); wsI['!cols'] = [{wch: 28}, {wch: 60}];
+    XLSX.utils.book_append_sheet(wb, wsI, 'Info');
+    var usados = {Info: 1};
+    T.forEach(function(t){
+      var aoa = [t.cols.map(function(c){ return c.h; })];
+      var fmtNum = function(d){ return d ? '0.' + new Array(d + 1).join('0') : '0'; };
+      t.rows.forEach(function(r){ aoa.push(t.cols.map(function(c){
+        var v = r[c.k]; if(v == null || v === '') return null;
+        // La fecha va como número de serie de Excel calculado a mano: si se
+        // deja que la librería convierta una fecha, en Argentina (UTC-3)
+        // queda un día antes.
+        if(c.tipo === 'fecha'){ var p = String(v).split('-'); if(p.length !== 3) return String(v);
+          return {t: 'n', v: (Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 864e5, z: 'dd/mm/yyyy'}; }
+        // Los números van completos; los decimales son sólo cómo se ven
+        if(c.tipo === 'num'){ var n = Number(v), dd = (c.dFila && r._d != null) ? r._d : c.d; return isNaN(n) ? null : {t: 'n', v: n, z: fmtNum(dd == null ? 2 : dd)}; }
+        return String(v);
+      })); });
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = t.cols.map(function(c){ return {wch: c.w || 12}; });
+      if(aoa.length > 1) ws['!autofilter'] = {ref: XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: aoa.length - 1, c: t.cols.length - 1}})};
+      var nom = t.t.replace(/[\\\/\?\*\[\]:]/g, '').slice(0, 31), n = 2; while(usados[nom]){ nom = nom.slice(0, 28) + ' ' + n++; } usados[nom] = 1;
+      XLSX.utils.book_append_sheet(wb, ws, nom);
+    });
+    XLSX.writeFile(wb, dxNombreArchivo(T, F, 'xlsx'), {compression: true});
+  });
+}
+
+// ── PDF ──
+function dxAsegurarPdf(){
+  var listo = function(){ return !!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable); };
+  var hayJs = function(){ return !!(window.jspdf && window.jspdf.jsPDF); };
+  return dxConUrls(['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'], hayJs)
+    .then(function(){ return dxConUrls(['https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'], listo); });
+}
+// Las fuentes del PDF no tienen emojis ni algunos símbolos: se reemplazan
+function dxPdfTxt(s){
+  return String(s == null ? '' : s).replace(/[–—]/g, '-').replace(/[“”″]/g, '"').replace(/[‘’′]/g, "'").replace(/…/g, '...').replace(/×/g, 'x')
+    .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '<>').replace(/≈/g, '~').replace(/→/g, '->').replace(/←/g, '<-').replace(/↑/g, '^').replace(/↓/g, 'v')
+    .replace(/€/g, 'EUR').replace(/Δ/g, 'Dif.').replace(/✓/g, 'si').replace(/✗/g, 'no')
+    .replace(/[^\u0000-\u00ff]/g, '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+}
+function dxRgb(hex){ var m = String(hex || '').match(/^#?([0-9a-f]{6})$/i); if(!m) return [30, 42, 82]; var n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function dxPdf(T, F){
+  return dxAsegurarPdf().then(function(){
+    var jsPDF = window.jspdf.jsPDF, doc = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4'});
+    var C = dxClub(), c1 = dxRgb(C.c1), c2 = dxRgb(C.c2), fl = dxDescFiltros(F), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    var escudo = (C.escudo && /^data:image\/(png|jpe?g);base64,/i.test(C.escudo)) ? C.escudo : null;
+    var cabecera = function(titulo, sub){
+      doc.setFillColor(c1[0], c1[1], c1[2]); doc.rect(0, 0, W, 24, 'F');
+      var x = 12;
+      if(escudo){ try{ doc.addImage(escudo, /png/i.test(escudo.slice(0, 20)) ? 'PNG' : 'JPEG', 10, 3.5, 17, 17); x = 31; }catch(e){} }
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+      doc.text(dxPdfTxt(C.name + ' · ' + dxDivision()).toUpperCase(), x, 9);
+      doc.setFontSize(15); doc.text(dxPdfTxt(titulo), x, 17);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+      doc.text(dxPdfTxt(sub), W - 12, 17, {align: 'right'});
+    };
+    var sub = fl.jug.length > 60 ? fl.jug.slice(0, 57) + '...' : fl.jug;
+    T.forEach(function(t, i){
+      if(i > 0) doc.addPage();
+      var pag0 = doc.internal.getCurrentPageInfo().pageNumber;
+      cabecera(t.t, sub);
+      doc.setTextColor(90, 99, 120); doc.setFontSize(8);
+      doc.text(doc.splitTextToSize(dxPdfTxt('Período: ' + fl.per + ' · ' + t.rows.length + ' fila(s)' + (t.nota ? ' · ' + t.nota : '')), W - 24), 12, 30);
+      if(!t.rows.length){ doc.setFontSize(10); doc.text('No hay datos cargados para lo elegido.', 12, 42); return; }
+      var estilos = {};
+      t.cols.forEach(function(c, ci){
+        if(c.tipo === 'num') estilos[ci] = {halign: 'right'};
+        if(c.ancho) estilos[ci] = {cellWidth: 60};
+        if(c.k === 'Jugador') estilos[ci] = {fontStyle: 'bold', textColor: [30, 35, 48]};
+      });
+      doc.autoTable({
+        startY: t.nota && t.nota.length > 120 ? 37 : 34, margin: {left: 10, right: 10, top: 30, bottom: 14},
+        head: [t.cols.map(function(c){ return dxPdfTxt(c.h); })],
+        body: t.rows.map(function(r){ return t.cols.map(function(c){ return dxPdfTxt(dxCelda(c, r[c.k], true, r)); }); }),
+        theme: 'grid', styles: {font: 'helvetica', fontSize: 7.5, cellPadding: 1.4, lineColor: [228, 231, 238], lineWidth: 0.15, textColor: [55, 60, 75], overflow: 'linebreak'},
+        headStyles: {fillColor: c2, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5},
+        alternateRowStyles: {fillColor: [246, 248, 252]}, columnStyles: estilos,
+        // En las páginas siguientes del mismo dato también va la franja del club
+        didDrawPage: function(){ if(doc.internal.getCurrentPageInfo().pageNumber > pag0) cabecera(t.t + ' (continuación)', sub); }
+      });
+    });
+    // Pie con número de página en todas
+    var tot = doc.internal.getNumberOfPages();
+    for(var p = 1; p <= tot; p++){
+      doc.setPage(p); doc.setFontSize(7); doc.setTextColor(140, 146, 160);
+      doc.text(dxPdfTxt('Descargado el ' + dxFechaAR(dxHoyISO()) + ' · ' + C.name), 10, H - 6);
+      doc.text('Página ' + p + ' de ' + tot, W - 10, H - 6, {align: 'right'});
+    }
+    doc.save(dxNombreArchivo(T, F, 'pdf'));
+  });
+}
+// Si no se pudo bajar la librería del PDF: tablas a imprimir (Guardar como PDF)
+function dxPdfImprimir(T, F){
+  var area = document.getElementById('pdf-print-area'); if(!area){ window.print(); return; }
+  var C = dxClub(), fl = dxDescFiltros(F);
+  var h = '<div class="inf-print dx-print" style="font-family:Inter,Arial,sans-serif;color:#222">';
+  T.filter(function(t){ return t.rows.length; }).forEach(function(t, i){
+    h += '<div style="' + (i ? 'page-break-before:always;' : '') + '">'
+      + '<div style="background:' + C.c1 + ';color:#fff;padding:10px 14px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8">' + dxEsc(C.name + ' · ' + dxDivision()) + '</div>'
+      + '<div style="font-size:17px;font-weight:800">' + dxEsc(t.t) + '</div></div>'
+      + '<div style="font-size:9px;color:#666;margin:6px 0">' + dxEsc(fl.jug) + ' · Período: ' + dxEsc(fl.per) + ' · ' + t.rows.length + ' fila(s)' + (t.nota ? ' · ' + dxEsc(t.nota) : '') + '</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:8.5px"><thead><tr>' + t.cols.map(function(c){ return '<th style="background:' + C.c2 + ';color:#fff;padding:3px 4px;text-align:' + (c.tipo === 'num' ? 'right' : 'left') + ';-webkit-print-color-adjust:exact;print-color-adjust:exact">' + dxEsc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + t.rows.map(function(r){ return '<tr>' + t.cols.map(function(c){ return '<td style="border-bottom:1px solid #e4e7ee;padding:2px 4px;text-align:' + (c.tipo === 'num' ? 'right' : 'left') + '">' + dxEsc(dxCelda(c, r[c.k], true, r)) + '</td>'; }).join('') + '</tr>'; }).join('')
+      + '</tbody></table></div>';
+  });
+  area.innerHTML = h + '</div>';
+  document.body.classList.add('inf-imprimiendo'); document.documentElement.classList.add('inf-imprimiendo', 'dx-imprimiendo');
+  var fin = function(){ window.removeEventListener('afterprint', fin); area.innerHTML = ''; document.body.classList.remove('inf-imprimiendo'); document.documentElement.classList.remove('inf-imprimiendo', 'dx-imprimiendo'); };
+  window.addEventListener('afterprint', fin);
+  window.print();
+}
+
+// ── Ventanita «Descargar datos» ──
+var _dxSel, _dxPdfOk;
+function dxAbrir(pre){
+  var todos = dxDatasets(), vis = todos.filter(dxPuedeVer);
+  var viejo = document.getElementById('dx-dlg'); if(viejo) viejo.remove();
+  var o = document.createElement('div'); o.id = 'dx-dlg';
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(10,18,32,.45);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px';
+  if(!vis.length){
+    o.innerHTML = '<div style="background:var(--sup-1,#fff);color:var(--tex-1,#15202e);border-radius:14px;max-width:380px;width:100%;padding:20px">'
+      + '<div style="font-size:15px;font-weight:800">📥 Descargar datos</div><div style="font-size:12.5px;margin-top:8px;color:var(--tex-2,#4a5568)">Tu usuario no tiene datos de jugadores para descargar.</div>'
+      + '<div style="text-align:right;margin-top:14px"><button type="button" id="dx-no" style="background:var(--club-c2,#3B4D88);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:800;cursor:pointer">Cerrar</button></div></div>';
+    document.body.appendChild(o); o.querySelector('#dx-no').onclick = function(){ o.remove(); }; o.onclick = function(e){ if(e.target === o) o.remove(); };
+    return;
+  }
+  _dxSel = {};
+  var pre0 = pre && vis.some(function(d){ return d.id === pre; }) ? pre : null;
+  vis.forEach(function(d){ _dxSel[d.id] = pre0 ? (d.id === pre0) : true; });
+  var cuenta = {};
+  var contarCon = function(F){ vis.forEach(function(d){ try{ cuenta[d.id] = d.f(F).rows.length; }catch(e){ cuenta[d.id] = 0; } }); };
+  contarCon({keys: null, desde: null, hasta: null});
+  var jug = dxJugadores();
+  var lab = function(t){ return '<div style="font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--tex-3,#7a849a);margin:14px 0 6px">' + t + '</div>'; };
+  var inp = 'padding:8px 10px;border:1px solid var(--bor-1,#d8dde8);border-radius:8px;font:inherit;font-size:14px;background:var(--sup-1,#fff);color:var(--tex-1,#15202e)';
+  o.innerHTML = '<div style="background:var(--sup-1,#fff);color:var(--tex-1,#15202e);border-radius:14px;max-width:520px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+    + '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><div style="font-size:16px;font-weight:800">📥 Descargar datos</div><div style="font-size:11.5px;color:var(--tex-3,#7a849a)">' + dxEsc(dxDivision()) + '</div></div>'
+    + '<div style="font-size:11.5px;color:var(--tex-3,#7a849a);margin-top:3px">Lo que está cargado en el dashboard, en Excel o en PDF.</div>'
+    + lab('Qué datos') + '<div id="dx-ds" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:6px"></div>'
+    + lab('Jugadores') + '<select id="dx-jug" style="width:100%;' + inp + '"><option value="">Todos los jugadores (' + jug.length + ')</option>'
+    + jug.map(function(j){ return '<option value="' + dxEsc(j.key) + '">' + dxEsc(j.name) + (j.pos ? ' · ' + dxEsc(j.pos) : '') + '</option>'; }).join('') + '</select>'
+    + lab('Período') + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+    + '<label style="font-size:12px;display:flex;gap:5px;align-items:center">Desde <input type="date" id="dx-desde" style="' + inp + ';padding:6px 8px"></label>'
+    + '<label style="font-size:12px;display:flex;gap:5px;align-items:center">Hasta <input type="date" id="dx-hasta" style="' + inp + ';padding:6px 8px"></label></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">'
+    + [['todo', 'Todo'], ['anio', 'Este año'], ['3m', 'Últimos 3 meses'], ['mes', 'Último mes']].map(function(p){ return '<button type="button" data-per="' + p[0] + '" style="padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--bor-1,#d8dde8);background:var(--sup-1,#fff);color:var(--tex-2,#4a5568);cursor:pointer">' + p[1] + '</button>'; }).join('') + '</div>'
+    + '<div id="dx-msg" style="font-size:12px;margin-top:12px;min-height:16px;color:var(--tex-3,#7a849a)"></div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
+    + '<button type="button" id="dx-no" style="background:none;border:none;padding:8px 6px;font-size:12.5px;font-weight:700;color:var(--tex-2,#4a5568);cursor:pointer">Cerrar</button><span style="flex:1"></span>'
+    + '<button type="button" id="dx-xls" style="background:#1D7A4C;color:#fff;border:none;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer">⬇ Excel</button>'
+    + '<button type="button" id="dx-pdf" style="background:#B83B3B;color:#fff;border:none;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer">⬇ PDF</button></div></div>';
+  document.body.appendChild(o);
+  var filtros = function(){
+    var k = o.querySelector('#dx-jug').value, de = o.querySelector('#dx-desde').value || null, ha = o.querySelector('#dx-hasta').value || null;
+    var F = {keys: null, desde: de, hasta: ha}; if(k){ F.keys = {}; F.keys[k] = 1; }
+    return F;
+  };
+  var pintar = function(){
+    o.querySelector('#dx-ds').innerHTML = vis.map(function(d){ var on = !!_dxSel[d.id];
+      return '<button type="button" data-ds="' + d.id + '" aria-pressed="' + on + '" style="display:flex;gap:8px;align-items:center;text-align:left;padding:8px 10px;border-radius:10px;cursor:pointer;font:inherit;border:1.5px solid ' + (on ? 'var(--club-c2,#3B4D88)' : 'var(--bor-1,#d8dde8)') + ';background:' + (on ? 'rgba(59,77,136,.08)' : 'var(--sup-1,#fff)') + ';color:var(--tex-1,#15202e)">'
+        + '<span style="width:16px;height:16px;flex:0 0 16px;border-radius:4px;border:1.5px solid ' + (on ? 'var(--club-c2,#3B4D88)' : '#b8bfcc') + ';background:' + (on ? 'var(--club-c2,#3B4D88)' : 'transparent') + ';color:#fff;font-size:11px;line-height:13px;text-align:center">' + (on ? '✓' : '') + '</span>'
+        + '<span style="font-size:12.5px;font-weight:700;flex:1;' + (cuenta[d.id] ? '' : 'opacity:.55') + '">' + d.ico + ' ' + dxEsc(d.t) + '</span><span style="font-size:10.5px;color:var(--tex-3,#7a849a)" title="Filas cargadas">' + (cuenta[d.id] ? cuenta[d.id] : 'sin datos') + '</span></button>'; }).join('');
+  };
+  pintar();
+  var contar = function(){ var F = filtros(); if(F.desde && F.hasta && F.desde > F.hasta) return; contarCon(F); pintar(); _dxPdfOk = false; };
+  o.querySelector('#dx-ds').onclick = function(e){ var b = e.target.closest('[data-ds]'); if(!b) return; var k = b.getAttribute('data-ds'); _dxSel[k] = !_dxSel[k]; pintar(); };
+  o.querySelectorAll('[data-per]').forEach(function(b){ b.onclick = function(){
+    var p = b.getAttribute('data-per'), h = dxHoyISO(), d = new Date(), de = '';
+    if(p === 'anio') de = d.getFullYear() + '-01-01';
+    if(p === '3m' || p === 'mes'){
+      // 31/03 menos un mes es 28/02 (no 03/03): se topea en el último día del mes
+      var dia = d.getDate(), x = new Date(d.getFullYear(), d.getMonth() - (p === '3m' ? 3 : 1), 1), ult = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+      x.setDate(Math.min(dia, ult));
+      de = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+    o.querySelector('#dx-desde').value = de; o.querySelector('#dx-hasta').value = p === 'todo' ? '' : h;
+    contar();
+  }; });
+  var cerrar = function(){ o.remove(); document.removeEventListener('keydown', tecla); };
+  var tecla = function(e){ if(e.key === 'Escape') cerrar(); };
+  document.addEventListener('keydown', tecla);
+  ['#dx-jug', '#dx-desde', '#dx-hasta'].forEach(function(q){ o.querySelector(q).addEventListener('change', function(){ contar(); }); });
+  o.querySelector('#dx-no').onclick = cerrar;
+  o.addEventListener('click', function(e){ if(e.target === o) cerrar(); });
+  var msg = function(t, col){ var m = o.querySelector('#dx-msg'); m.textContent = t; m.style.color = col || 'var(--tex-3,#7a849a)'; };
+  var ir = function(fmt){
+    var ids = Object.keys(_dxSel).filter(function(k){ return _dxSel[k]; });
+    if(!ids.length){ msg('Elegí al menos un tipo de dato.', '#D9534F'); return; }
+    var F = filtros();
+    if(F.desde && F.hasta && F.desde > F.hasta){ msg('La fecha «Desde» es posterior a «Hasta».', '#D9534F'); return; }
+    var T = dxArmar(ids, F), filas = T.reduce(function(a, t){ return a + t.rows.length; }, 0);
+    if(!filas){ msg('No hay datos cargados para lo que elegiste (revisá el jugador o el período).', '#D9534F'); return; }
+    // Un PDF de miles de filas son cientos de páginas: se avisa antes
+    if(fmt === 'pdf' && filas > 1500 && !_dxPdfOk){ _dxPdfOk = true; msg('Son ' + filas.toLocaleString('es-AR') + ' filas (unas ' + Math.ceil(filas / 24) + ' páginas). Para tanto conviene el Excel, o elegí un jugador o un período. Si igual querés el PDF, tocá «PDF» otra vez.', '#C77A12'); return; }
+    _dxPdfOk = false;
+    var bX = o.querySelector('#dx-xls'), bP = o.querySelector('#dx-pdf'); bX.disabled = bP.disabled = true; bX.style.opacity = bP.style.opacity = '.6';
+    msg(fmt === 'pdf' ? 'Armando el PDF…' : 'Armando el Excel…');
+    var fin = function(){ bX.disabled = bP.disabled = false; bX.style.opacity = bP.style.opacity = '1'; };
+    var p = fmt === 'pdf' ? dxPdf(T, F) : dxExcel(T, F);
+    p.then(function(){ fin(); msg('✓ Listo: ' + filas + ' fila(s). Revisá la carpeta de descargas.', '#1D9E75'); },
+      function(err){
+        fin();
+        if(fmt === 'pdf'){ msg('No se pudo armar el PDF directo (¿sin internet?). Se abre la ventana de imprimir: elegí «Guardar como PDF».', '#C77A12'); setTimeout(function(){ dxPdfImprimir(T, F); }, 400); }
+        else msg('No se pudo armar el Excel: ' + (err && err.message ? err.message : err), '#D9534F');
+        try{ console.warn('[Descargar datos]', err); }catch(e){}
+      });
+  };
+  o.querySelector('#dx-xls').onclick = function(){ ir('xlsx'); };
+  o.querySelector('#dx-pdf').onclick = function(){ ir('pdf'); };
+}
+window.dxAbrir = dxAbrir;
 
 </script>
 <script id="demo-datos-js">
